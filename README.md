@@ -6,10 +6,9 @@ Indian law, plus a clear signal when to see an advocate. **Legal
 information, not legal advice**, and every answer says so.
 
 V0 status: all four domains have sources scraped from India Code; the law is
-chosen by when the events happened and where. Not done until the live eval
-runs (needs an API key) and a lawyer reviews sources, eval labels and the
-legal pages. Plan in [PLAN.md](PLAN.md), open
-questions in [QUESTIONS.md](QUESTIONS.md).
+chosen by when the events happened and where. Not done until a lawyer
+reviews sources, eval labels and the legal pages. Plan in
+[PLAN.md](PLAN.md), open questions in [QUESTIONS.md](QUESTIONS.md).
 
 ## Eval
 
