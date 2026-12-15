@@ -50,7 +50,7 @@ interface Row {
   routing_ok: boolean;
   escalate_ok: boolean;
   citation_hit: boolean | null;
-  /** Was an expected source among the retrieved passages at all? */
+  /** Was an expected source retrieved, that is, was any of its passages among the retrieved ones? */
   retrieval_hit: boolean | null;
   correct: boolean;
 }
@@ -143,6 +143,7 @@ async function main() {
         expected_escalate: r.item.expected_escalate,
         escalation_reasons: r.response?.escalation_reasons,
         citations: r.response?.citations.map((c) => c.source_id),
+        citation_passages: r.response?.citations.map((c) => c.passage_id),
         citation_hit: r.citation_hit,
         retrieval_hit: r.retrieval_hit,
         correct: r.correct,

@@ -66,17 +66,35 @@ export type SourceMeta = z.infer<typeof sourceMetaSchema> & {
   reviewed_by?: string | null;
 };
 
+/** One paragraph of a source, the unit that is indexed, retrieved and cited. */
+export interface Passage {
+  /** `<source-id>#pN`, N counting paragraphs from 1 in document order. Stable while the body is unchanged. */
+  id: string;
+  /** N in the id; shown to people as "para N". */
+  n: number;
+  text: string;
+  /**
+   * Opening lines of the sub-section and clause this paragraph sits under,
+   * outermost first. Empty for a paragraph that is not nested.
+   */
+  leadIn: string[];
+}
+
 export interface SourceDocument {
   meta: SourceMeta;
   domain: DomainId;
   body: string;
+  /** Every paragraph of the body. Verification is not per passage: it belongs to the whole source. */
+  passages: Passage[];
   /** Path relative to the repo root, for debugging only. */
   path: string;
   /** sha256 of the body; a lawyer's verification is tied to this. */
   hash: string;
 }
 
-export interface Passage {
+export interface RetrievedPassage {
+  passage: Passage;
+  /** The passage's source, with the lawyers' current decision in `meta.verified`. */
   doc: SourceDocument;
   /** Retrieval score, higher is better. Not comparable across retrievers. */
   score: number;
@@ -95,5 +113,5 @@ export interface RetrievalQuery {
  * A vector store or a hosted search can replace it behind this interface.
  */
 export interface Retriever {
-  search(query: RetrievalQuery): Promise<Passage[]>;
+  search(query: RetrievalQuery): Promise<RetrievedPassage[]>;
 }

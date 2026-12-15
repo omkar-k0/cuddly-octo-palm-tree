@@ -1,11 +1,11 @@
 import { gating } from "@/config/gating";
-import type { Passage } from "@/lib/retrieval";
-import { passageLabel, type AnswerDraft } from "./answer";
+import type { RetrievedPassage } from "@/lib/retrieval";
+import { labelPassages, type AnswerDraft } from "./answer";
 import type { Citation, EscalationReason } from "./types";
 
 export interface GateInput {
   draft: AnswerDraft;
-  passages: Passage[];
+  passages: RetrievedPassage[];
   criminal: boolean;
   deadline_days: number | null;
 }
@@ -30,19 +30,23 @@ export const UNVERIFIABLE_SUMMARY =
  */
 export function gate({ draft, passages, criminal, deadline_days }: GateInput): GateOutput {
   // 1. Keep only citations that point at a passage we actually retrieved.
-  const byLabel = new Map(passages.map((p, i) => [passageLabel(i), p]));
+  const byLabel = new Map(labelPassages(passages).map((l) => [l.label, l.hit]));
   const numbering = new Map<string, number>();
+  const cited = new Set<string>();
   const citations: Citation[] = [];
   for (const c of draft.citations) {
-    const p = byLabel.get(c.label.trim().toUpperCase());
-    if (!p || numbering.has(p.doc.meta.id)) continue;
+    const label = c.label.trim().toUpperCase();
+    const hit = byLabel.get(label);
+    if (!hit || cited.has(hit.passage.id)) continue;
+    cited.add(hit.passage.id);
     const n = citations.length + 1;
-    numbering.set(c.label.trim().toUpperCase(), n);
-    numbering.set(p.doc.meta.id, n);
-    const m = p.doc.meta;
+    numbering.set(label, n);
+    const m = hit.doc.meta;
     citations.push({
       n,
       source_id: m.id,
+      passage_id: hit.passage.id,
+      para: hit.passage.n,
       type: m.type,
       title: m.title,
       act: m.act ?? null,

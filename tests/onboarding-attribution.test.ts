@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnswerDraft } from "@/lib/pipeline/answer";
 import { gate } from "@/lib/pipeline/gate";
 import { reviewerLabel, reviewerLabelForUser } from "@/lib/onboarding/attribution";
-import { LocalFileRetriever } from "@/lib/retrieval/local";
+import { LocalFileRetriever, loadDomainDocuments } from "@/lib/retrieval/local";
 import type { VerificationEvent } from "@/lib/admin/store";
-import type { Passage } from "@/lib/retrieval";
+import type { RetrievedPassage, SourceDocument } from "@/lib/retrieval";
 
 // The toggle is a constant in config; tests flip it through a mock.
 const state = vi.hoisted(() => ({ mode: "anonymous" as "anonymous" | "named" }));
@@ -67,15 +67,16 @@ describe("reviewerLabelForUser", () => {
   });
 });
 
-const passage = (id: string, verified: boolean, reviewed_by?: string | null): Passage => ({
+// Three real employment sources stand in for a verified, a second verified and an unverified one.
+let docs: SourceDocument[];
+beforeAll(async () => {
+  docs = (await loadDomainDocuments(process.cwd(), "employment")).slice(0, 3);
+});
+
+const passage = (i: number, verified: boolean, reviewed_by?: string | null): RetrievedPassage => ({
   score: 5,
-  doc: {
-    domain: "employment",
-    path: `sources/in/employment/${id}.md`,
-    body: "text",
-    hash: "h",
-    meta: { id, country: "IN", type: "statute", title: id, act: "Some Act", section: "Section 4", verified, keywords: [], jurisdiction: "central", provenance: "manual", reviewed_by },
-  },
+  passage: docs[i].passages[0],
+  doc: { ...docs[i], meta: { ...docs[i].meta, verified, reviewed_by } },
 });
 
 const draft: AnswerDraft = {
@@ -96,14 +97,14 @@ describe("gate passes the reviewer label through", () => {
   it("sets reviewed_by on verified citations only", () => {
     const g = gate({
       draft,
-      passages: [passage("a", true, "Adv. Asha Rao"), passage("b", true), passage("c", false, "Adv. Stale Name")],
+      passages: [passage(0, true, "Adv. Asha Rao"), passage(1, true), passage(2, false, "Adv. Stale Name")],
       criminal: false,
       deadline_days: null,
     });
     expect(g.citations.map((c) => [c.source_id, c.verified, c.reviewed_by])).toEqual([
-      ["a", true, "Adv. Asha Rao"],
-      ["b", true, null],
-      ["c", false, null],
+      [docs[0].meta.id, true, "Adv. Asha Rao"],
+      [docs[1].meta.id, true, null],
+      [docs[2].meta.id, false, null],
     ]);
   });
 });

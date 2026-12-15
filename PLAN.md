@@ -37,19 +37,21 @@ Each domain lists the countries it serves (`IN` today).
 query
   → PII scrub (names, phones, Aadhaar, PAN, emails, other IDs)      src/lib/privacy/scrub.ts
   → classifier (Haiku): domain | out_of_scope, criminal?, deadline   src/lib/pipeline/classify.ts
-  → retrieval: top-k passages from sources/<country>/<domain>/        src/lib/retrieval/
+  → retrieval: top 12 paragraph passages from sources/<country>/<domain>/  src/lib/retrieval/
   → no passages? → "unverifiable", skip the answer model
   → answerer (Opus): JSON only, cites passage ids                    src/lib/pipeline/answer.ts
   → server-side gate                                                 src/lib/pipeline/gate.ts
-       • drop citations whose id was not retrieved
+       • drop citations to passages that were not retrieved
        • zero valid citations → status "unverifiable", confidence capped
        • escalate if criminal, deadline < 7 days, or confidence < 0.6
   → JSON response + disclaimer
 ```
 
-**The model never names the act.** It cites a retrieved `source_id` and a
-pinpoint; the server fills `act`, `section` or `case` from the document's
-front-matter. That keeps citations tied to real documents.
+**The model never names the act.** It cites a retrieved passage by its label
+(S1 to S12) and an optional pinpoint; the server maps the label back to the
+passage and its source and fills `act`, `section` or `case` from the source's
+front-matter, plus the paragraph number. That keeps citations tied to real
+documents.
 
 Response shape (`src/lib/pipeline/types.ts`):
 
@@ -103,13 +105,21 @@ Interface (`src/lib/retrieval/types.ts`):
 
 ```ts
 interface Retriever {
-  search(q: { text: string; domain: DomainId; k: number }): Promise<Passage[]>;
+  search(q: { text: string; domain: DomainId; k: number }): Promise<RetrievedPassage[]>;
 }
 ```
 
 V0 implementation: `LocalFileRetriever`, BM25 (Porter stemming) over
 Markdown files in `sources/<country>/<domain>/` with YAML front-matter, filtered by the
-query context. The live classifier adds a few legal search terms to the
+query context. At load time every source is split at every blank line into
+passages with ids `<source-id>#pN` (N from 1). Each passage is indexed with
+its source's title, act and keywords and its lead-in (the opening lines of
+the sub-section and clause it sits under, such as "(1) The following acts
+shall not constitute an infringement of copyright, namely,--" and "(a) a fair
+dealing ... for the purpose of--"). Date, place and rejected-source filters
+apply per source. The answer model gets the top 12 passages grouped under
+their source. Lawyers still verify whole sources: a passage is verified when
+its source is, and the text fingerprint is of the whole body. The live classifier adds a few legal search terms to the
 query to bridge everyday wording and statutory wording. A vector store can
 replace it behind the same interface later.
 

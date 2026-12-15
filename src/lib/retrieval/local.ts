@@ -7,27 +7,35 @@ import { contentHash, effectiveStatus, type VerificationEvent } from "@/lib/admi
 import { reviewerLabelForUser } from "@/lib/onboarding/attribution";
 import { applies, emptyContext } from "@/lib/pipeline/context";
 import { BM25 } from "./bm25";
+import { splitPassages } from "./passages";
 import {
   sourceMetaSchema,
   type Passage,
   type RetrievalQuery,
+  type RetrievedPassage,
   type Retriever,
   type SourceDocument,
 } from "./types";
 
 /**
  * Reads Markdown files from sources/<country>/<domain>/ (front-matter + body) and
- * ranks them with BM25. Files starting with "_" (templates) and README.md
+ * splits every source into paragraph passages and ranks the passages with BM25.
+ * Filters (date, place, rejected) apply per source. Files starting with "_" (templates) and README.md
  * are skipped. Invalid files are skipped with a warning that names the file,
  * never any user text.
  */
 const LOCAL_BOOST = 1.6;
 
+interface IndexedPassage {
+  doc: SourceDocument;
+  passage: Passage;
+}
+
 /** Worker A adds `reviewer_user_id` to VerificationEvent; read it without depending on that change. */
 type ReviewedEvent = VerificationEvent & { reviewer_user_id?: string | null };
 
 export class LocalFileRetriever implements Retriever {
-  private indexes = new Map<DomainId, Promise<BM25<SourceDocument>>>();
+  private indexes = new Map<DomainId, Promise<BM25<IndexedPassage>>>();
 
   constructor(
     private root = process.cwd(),
@@ -36,7 +44,7 @@ export class LocalFileRetriever implements Retriever {
     private overlay: () => Promise<Map<string, VerificationEvent>> = async () => new Map(),
   ) {}
 
-  async search({ text, domain, k, context }: RetrievalQuery): Promise<Passage[]> {
+  async search({ text, domain, k, context }: RetrievalQuery): Promise<RetrievedPassage[]> {
     const index = await this.index(domain);
     const ctx = context ?? emptyContext;
     const decisions = await this.overlay();
@@ -45,11 +53,12 @@ export class LocalFileRetriever implements Retriever {
     // Law specific to the user's state or city is preferred over general law,
     // so it is boosted after filtering (it already applies, by construction).
     const results = index
-      .search(text, k * 3, (d) => applies(d.meta, ctx) && status(d) !== "rejected")
+      .search(text, k * 3, ({ doc }) => applies(doc.meta, ctx) && status(doc) !== "rejected")
       .map((r) => ({
-        // The verified flag shown to users reflects the lawyer's current decision.
-        doc: { ...r.item, meta: { ...r.item.meta, verified: status(r.item) === "verified" } },
-        score: r.item.meta.jurisdiction === "central" ? r.score : r.score * LOCAL_BOOST,
+        passage: r.item.passage,
+        // The verified flag shown to users is the source's, from the lawyer's current decision.
+        doc: { ...r.item.doc, meta: { ...r.item.doc.meta, verified: status(r.item.doc) === "verified" } },
+        score: r.item.doc.meta.jurisdiction === "central" ? r.score : r.score * LOCAL_BOOST,
       }))
       .filter((r) => r.score >= this.minScore)
       .sort((a, b) => b.score - a.score)
@@ -81,11 +90,14 @@ export class LocalFileRetriever implements Retriever {
     if (!idx) {
       idx = loadDomainDocuments(this.root, domain).then(
         (docs) =>
-          new BM25(docs, (d) =>
-            // Title, act and keywords are repeated to weight them above body text.
-            [d.meta.title, d.meta.title, d.meta.act, d.meta.case, d.meta.keywords.join(" "), d.meta.keywords.join(" "), d.body]
-              .filter(Boolean)
-              .join(" "),
+          new BM25(
+            docs.flatMap((doc) => doc.passages.map((passage) => ({ doc, passage }))),
+            ({ doc: { meta }, passage }) =>
+              // Every passage is indexed with its source's title, act and keywords (repeated to
+              // weight them above body text) and its lead-in, so it matches on what it qualifies.
+              [meta.title, meta.title, meta.act, meta.case, meta.keywords.join(" "), meta.keywords.join(" "), ...passage.leadIn, passage.text]
+                .filter(Boolean)
+                .join(" "),
           ),
       );
       this.indexes.set(domain, idx);
@@ -122,7 +134,7 @@ export async function loadDomainDocuments(root: string, domain: DomainId): Promi
         continue;
       }
       const body = parsed.content.trim();
-      docs.push({ meta: meta.data, domain, body, path: rel, hash: contentHash(body) });
+      docs.push({ meta: meta.data, domain, body, passages: splitPassages(meta.data.id, body), path: rel, hash: contentHash(body) });
     }
   }
   return docs;
