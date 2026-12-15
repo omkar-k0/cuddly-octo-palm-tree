@@ -15,3 +15,14 @@ export const effort = {
   classifier: "low",
   answerer: "medium",
 } as const;
+
+/**
+ * Defaults for the "openai-compatible" provider: the Experiential Labs gateway
+ * serving standard DeepSeek for both calls (see docs/adr/0003). Each can be
+ * overridden by an environment variable; see .env.example.
+ */
+export const openAiCompatibleDefaults = {
+  baseUrl: "https://api.experientiallabs.ai/v1",
+  classifier: "deepseek-v4.1-flash-1017",
+  answerer: "deepseek-v4.1-flash-1017",
+} as const;

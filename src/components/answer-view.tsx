@@ -127,6 +127,9 @@ export function AnswerView({
               Mock answer
             </Badge>
           )}
+          {answer.mode === "live" && answer.model && (
+            <Badge title="The language model that wrote this answer">Model: {answer.model}</Badge>
+          )}
         </header>
 
         {answer.escalate && (

@@ -3,7 +3,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { DomainId } from "@/config/domains";
 import { effort, models } from "@/config/models";
 import type { Passage } from "@/lib/retrieval";
-import { anthropic } from "./llm";
+import { anthropic, liveProvider, openAiCompatibleConfig } from "./llm";
+import { completeJson } from "./openai-compatible";
 import type { QueryContext } from "./context";
 import { loadAnswerSystemPrompt } from "./prompts";
 import type { MissingContext } from "./types";
@@ -68,7 +69,7 @@ export function renderContext(ctx: QueryContext, missing: MissingContext[]): str
     .join("\n");
 }
 
-/** Live answer: Opus, JSON only, grounded in the retrieved passages. */
+/** Live answer: JSON only, grounded in the retrieved passages. */
 export async function draftLive(
   query: string,
   domain: DomainId,
@@ -79,6 +80,18 @@ export async function draftLive(
 ): Promise<DraftResult> {
   const system = await loadAnswerSystemPrompt(domain);
   const user = `<today>${today}</today>\n\n${renderContext(context, missing)}\n\n<sources>\n${renderSources(passages)}\n</sources>\n\n<question>\n${query}\n</question>`;
+
+  if (liveProvider() === "openai-compatible") {
+    // A bad reply is a ModelFailure, not "declined": the refusal fallback is Anthropic's.
+    const draft = await completeJson({
+      model: openAiCompatibleConfig().answererModel,
+      system,
+      user,
+      schema: AnswerDraft,
+      maxTokens: 16000,
+    });
+    return { kind: "draft", draft };
+  }
 
   const res = await anthropic().beta.messages.parse({
     model: models.answerer,

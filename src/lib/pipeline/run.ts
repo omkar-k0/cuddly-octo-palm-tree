@@ -7,7 +7,7 @@ import { draftLive, draftMock } from "./answer";
 import { classifyLive, classifyMock } from "./classify";
 import { mergeContext, type QueryContext } from "./context";
 import { gate, UNVERIFIABLE_SUMMARY } from "./gate";
-import { llmMode } from "./llm";
+import { liveModels, llmMode } from "./llm";
 import type { AnswerResponse, Classification, EscalationReason, MissingContext } from "./types";
 
 export interface RunOptions {
@@ -28,6 +28,8 @@ export interface RunResult {
     retrieved: string[];
     /** Act/section/case of each retrieved passage, for retrieval-recall scoring. */
     retrieved_refs: { act?: string; section?: string; case?: string }[];
+    /** Provider and model ids behind a live run; null in mock mode. */
+    models: { provider: string; classifier: string; answerer: string } | null;
   };
 }
 
@@ -70,7 +72,9 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
       : classifyMock(text, { hint: opts.hint, today });
 
   const context = mergeContext(opts.context ?? {}, classification.context);
-  const base = { redactions, disclaimer: site.disclaimerShort, mode, context } as const;
+  const used = mode === "live" ? liveModels() : null;
+  const model = used ? [...new Set([used.classifier, used.answerer])].join(" + ") : null;
+  const base = { redactions, disclaimer: site.disclaimerShort, mode, model, context } as const;
 
   const preReasons = (): EscalationReason[] => {
     const r: EscalationReason[] = [];
@@ -103,7 +107,7 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (classification.route === OUT_OF_SCOPE) {
     return {
       response: declined(null, "out_of_scope", OUT_OF_SCOPE_SUMMARY, preReasons()),
-      trace: { classification, retrieved: [], retrieved_refs: [] },
+      trace: { classification, retrieved: [], retrieved_refs: [], models: used },
     };
   }
 
@@ -118,7 +122,7 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (passages.length === 0) {
     return {
       response: declined(domain, "unverifiable", UNVERIFIABLE_SUMMARY, [...preReasons(), "low_confidence"], missing),
-      trace: { classification, retrieved, retrieved_refs },
+      trace: { classification, retrieved, retrieved_refs, models: used },
     };
   }
 
@@ -130,7 +134,7 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (result.kind === "declined") {
     return {
       response: declined(domain, "unverifiable", UNVERIFIABLE_SUMMARY, [...preReasons(), "model_declined", "low_confidence"], missing),
-      trace: { classification, retrieved, retrieved_refs },
+      trace: { classification, retrieved, retrieved_refs, models: used },
     };
   }
 
@@ -155,6 +159,6 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
       follow_ups: g.follow_ups,
       missing_context: missing,
     },
-    trace: { classification, retrieved, retrieved_refs },
+    trace: { classification, retrieved, retrieved_refs, models: used },
   };
 }

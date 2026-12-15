@@ -82,14 +82,33 @@ The plan is in [docs/lawyer-onboarding-step1.md](docs/lawyer-onboarding-step1.md
 
 ```bash
 npm install
-cp .env.example .env.local    # add ANTHROPIC_API_KEY for live answers
+cp .env.example .env.local    # pick a provider and add its key for live answers
 npm run dev                   # http://localhost:3000
 ```
 
-Without `ANTHROPIC_API_KEY` the app runs in **mock mode**: a keyword
+Without a provider key the app runs in **mock mode**: a keyword
 classifier and a template answer built from the retrieved sources stand in
 for the two model calls, and the UI labels the answer "Mock". Retrieval, PII
 scrubbing and the confidence gate are the same in both modes.
+
+`LLM_PROVIDER` chooses who writes live answers:
+
+| `LLM_PROVIDER` | Key | Models |
+|---|---|---|
+| `mock` (default with no key) | none | none |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` classifier, `claude-opus-5-5` answerer (`src/config/models.ts`) |
+| `openai-compatible` | `OPENAI_COMPATIBLE_API_KEY` | `deepseek-v4.1-flash-1017` for both, through `https://api.experientiallabs.ai/v1` |
+
+`OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_CLASSIFIER_MODEL` and
+`OPENAI_COMPATIBLE_ANSWERER_MODEL` override the defaults. `LLM_MODE=mock`
+forces mock whatever keys are set. Keys are read on the server only. A live
+answer shows the model that wrote it; with the OpenAI-compatible provider the
+model's reply must be JSON that passes the same schemas as the Anthropic
+path, and anything else fails the request instead of showing broken output.
+
+**The live site stays on mock** until the owner moves the gateway account to
+the Pro plan with zero data retention and the privacy notice names the
+provider. Do not set a key in the live environment before then.
 
 ```bash
 npm test            # unit tests (scrubber, signals, gate, retrieval, mock pipeline)
@@ -106,16 +125,17 @@ Postgres, set the admin variables). `next.config.ts` bundles `prompts/` and
 ## How an answer is made
 
 ```
-question → PII scrub → classifier (claude-haiku-5-5): domain, criminal, deadline, date, place, search terms
+question → PII scrub → classifier (claude-haiku-5-5 or the openai-compatible model): domain, criminal, deadline, date, place, search terms
          → retrieve from sources/<country>/<domain>/, only law that applies to that date and place
-         → answerer (claude-opus-5-5, JSON only) → confidence gate → answer
+         → answerer (claude-opus-5-5 or the openai-compatible model, JSON only) → confidence gate → answer
 ```
 
 | Step | File |
 |---|---|
 | Domain taxonomy (edit here) | `src/config/domains.ts` |
 | Countries (IN, DE) | `src/config/countries.ts` |
-| Models, effort | `src/config/models.ts` |
+| Models, effort, gateway defaults | `src/config/models.ts` |
+| Provider setting, OpenAI-compatible client | `src/lib/pipeline/llm.ts`, `src/lib/pipeline/openai-compatible.ts` |
 | Thresholds (confidence 0.6, deadline < 7 days) | `src/config/gating.ts` |
 | PII scrubber | `src/lib/privacy/scrub.ts` |
 | Retrieval interface and BM25 file retriever | `src/lib/retrieval/` |

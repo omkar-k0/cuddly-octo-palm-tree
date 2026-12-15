@@ -4,6 +4,7 @@ import { z } from "zod";
 import { domainIds } from "@/config/domains";
 import { gating } from "@/config/gating";
 import { states } from "@/config/jurisdictions";
+import { ModelFailure } from "@/lib/pipeline/openai-compatible";
 import { answerQuery } from "@/lib/pipeline/run";
 
 export const maxDuration = 60;
@@ -45,15 +46,18 @@ export async function POST(request: Request) {
     const { response } = await answerQuery(body.query, { hint: body.hint, context: body.context });
     return Response.json(response, { headers: NO_STORE });
   } catch (err) {
-    const status = err instanceof Anthropic.APIError ? err.status : undefined;
+    const status =
+      err instanceof Anthropic.APIError ? err.status : err instanceof ModelFailure ? err.status : undefined;
     const kind =
-      err instanceof Anthropic.RateLimitError
-        ? "rate_limited"
-        : err instanceof Anthropic.APIConnectionError
-          ? "connection"
-          : err instanceof Anthropic.APIError
-            ? "api_error"
-            : "internal";
+      err instanceof ModelFailure
+        ? err.kind
+        : err instanceof Anthropic.RateLimitError
+          ? "rate_limited"
+          : err instanceof Anthropic.APIConnectionError
+            ? "connection"
+            : err instanceof Anthropic.APIError
+              ? "api_error"
+              : "internal";
     // No query text, no answer text, no stack with user data.
     console.error(`[answer] failed: ${kind}${status ? ` ${status}` : ""}`);
     return Response.json(

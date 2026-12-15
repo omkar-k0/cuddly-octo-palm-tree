@@ -26,8 +26,9 @@ of the eval).
 ## 2. Run
 
 ```bash
-npm run eval                          # live if ANTHROPIC_API_KEY is set, else mock
-npm run eval -- --mode live           # force live
+npm run eval                          # live if the chosen provider's key is set, else mock
+npm run eval -- --mode live           # force live; checks the key of LLM_PROVIDER
+LLM_PROVIDER=openai-compatible npm run eval -- --mode live   # needs OPENAI_COMPATIBLE_API_KEY
 npm run eval -- --file eval/questions.example.jsonl --mode mock
 npm run eval -- --mode live --write-readme   # update the README table
 npm run eval -- --mode mock --write-readme --allow-mock   # labelled mock baseline
@@ -36,6 +37,7 @@ npm run eval -- --mode mock --write-readme --allow-mock   # labelled mock baseli
 Results go to `eval/results/` (git-ignored): `latest.md` (the table) and
 `latest.json` (per-question detail). `--write-readme` refuses mock runs
 unless `--allow-mock` is given, and then labels the table as a mock baseline.
+A live run's table names the model(s) it ran on.
 
 ## 3. Metrics
 
