@@ -12,8 +12,8 @@ Legal information, not legal advice; every answer says so.
 |---|---|---|
 | App | Next.js 16 (App Router) + TypeScript | Deploy on Vercel, Node runtime for the API route |
 | Styling | Tailwind v4 + shadcn/ui-style components | Components written in-repo (`src/components/ui`) in the shadcn pattern (cva + tailwind-merge); the shadcn registry was unreachable from the sandbox |
-| LLM | Anthropic TypeScript SDK, server-side only | Key in `ANTHROPIC_API_KEY`, never sent to the client |
-| Models | Classifier `claude-haiku-5-5`, answerer `claude-opus-5-5` | IDs taken from the current Anthropic model table (Nov 2026), not memory. Both set in `src/config/models.ts` |
+| LLM | Provider setting `LLM_PROVIDER`: `mock`, `anthropic` or `openai-compatible`, server-side only | Keys in `ANTHROPIC_API_KEY` or `OPENAI_COMPATIBLE_API_KEY`, never sent to the client. Mock is the default with no key. See [docs/adr/0003](docs/adr/0003-deepseek-via-experiential-labs-gateway.md) |
+| Models | Anthropic: classifier `claude-haiku-5-5`, answerer `claude-opus-5-5`. OpenAI-compatible: `deepseek-v4.1-flash-1017` for both, base URL `https://api.experientiallabs.ai/v1` | Anthropic IDs taken from the current Anthropic model table (Nov 2026), not memory. All set in `src/config/models.ts`, gateway values overridable by environment variables |
 | Fonts | Newsreader, Inter, JetBrains Mono (OFL), self-hosted via `@fontsource-variable` | No Google Fonts call at runtime |
 | Tests | Vitest | PII scrubber, gating, retrieval |
 
@@ -69,10 +69,19 @@ Response shape (`src/lib/pipeline/types.ts`):
 }
 ```
 
-**Mock mode.** If `ANTHROPIC_API_KEY` is unset or `LLM_MODE=mock`, a keyword
+**Mock mode.** If the chosen provider's key is unset or `LLM_MODE=mock`, a keyword
 classifier and a template answerer built from the retrieved passages stand in
 for both models. The UI labels these answers "Mock". The gate, retrieval and
 PII scrubbing are identical in both modes.
+
+**Providers.** In live mode the response also carries `model`, the id(s) of
+the model that wrote it, and the UI shows it. The OpenAI-compatible provider
+asks for JSON output and validates it with the same zod schemas; invalid JSON,
+a schema failure or an HTTP error is a model failure and the request returns
+an error. The structured-output and refusal fallback stay on the Anthropic
+path. The live site stays on mock until the owner moves the gateway account
+to the Pro plan with zero data retention and the privacy notice names the
+provider.
 
 ## 3a. Which law applies: time and place
 
@@ -165,7 +174,8 @@ real questions.**
 - [x] Landing page redesigned on the Prime Security reference patterns
 - [x] Disclaimer gate; privacy, disclaimer and terms drafted from law-firm patterns
 - [x] Mock eval baseline in README (labelled)
-- [ ] Live eval run: blocked on an API key
+- [x] Provider setting (mock, anthropic, openai-compatible)
+- [ ] Live eval run: blocked on a provider key (free Experiential Labs account)
 - [ ] Lawyer review of sources, eval labels and legal pages
 - [x] Admin dashboard for verification (third session): `/admin`, Postgres log, sign-in
 - [ ] Production deploy: owner imports the repo in Vercel (DEPLOY.md)

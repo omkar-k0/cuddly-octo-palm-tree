@@ -65,4 +65,6 @@ export interface AnswerResponse {
   missing_context: MissingContext[];
   disclaimer: string;
   mode: "live" | "mock";
+  /** The model id(s) that wrote the answer in live mode, such as "deepseek-v4.1-flash-1017". Null in mock mode. */
+  model: string | null;
 }

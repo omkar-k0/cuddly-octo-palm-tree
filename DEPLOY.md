@@ -39,7 +39,7 @@ Preview if you want previews to have the dashboard):
 |---|---|---|
 | `ADMIN_USERS` | `you@firm.in:scrypt$…` | Only for the first owner. One `email:hash` per owner, comma-separated. Make each hash with `npm run -s admin:hash` and type that person's password (12+ characters). |
 | `DATABASE_URL` | set by Neon in step 2 | Required. |
-| `ANTHROPIC_API_KEY` | later | Until set, answers are mock and labelled "Mock answer". |
+| `LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_COMPATIBLE_API_KEY` | leave unset | Until a key is set, answers are mock and labelled "Mock answer". Keep the live site on mock until the gateway account is on the Pro plan with zero data retention and the privacy notice names the provider (section 5). |
 
 `ADMIN_SESSION_SECRET` is no longer needed. If it is set in Vercel, delete it.
 
@@ -94,14 +94,24 @@ stop working.
    - Ask a question that cites that source: its citation now shows
      "Verified" (allow up to a minute).
 
-## 5. When the API key arrives
+## 5. When a provider key arrives
 
-Add `ANTHROPIC_API_KEY` in Settings → Environment Variables and redeploy.
-Then run the live eval locally and commit the README table:
+Run the live eval locally first and commit the README table. For the
+Experiential Labs gateway (standard DeepSeek, free plan is enough for the eval):
 
 ```bash
-ANTHROPIC_API_KEY=… npm run eval -- --mode live --write-readme
+LLM_PROVIDER=openai-compatible OPENAI_COMPATIBLE_API_KEY=… npm run eval -- --mode live --write-readme
 ```
+
+For Anthropic: `LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=… npm run eval -- --mode live --write-readme`.
+
+**Do not add a key in Vercel yet.** Public questions would go to the provider.
+Before setting `LLM_PROVIDER` and a key in Settings → Environment Variables:
+
+1. Move the gateway account to the Pro plan with zero data retention.
+2. Update the privacy notice (`src/app/(site)/privacy/page.tsx`) to name the provider.
+
+Then set the variables and redeploy.
 
 ## Notes
 

@@ -3,7 +3,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { domains, domainIds, OUT_OF_SCOPE, type DomainId, type Route } from "@/config/domains";
 import { effort, models } from "@/config/models";
 import { tokenize } from "@/lib/retrieval/bm25";
-import { anthropic } from "./llm";
+import { anthropic, liveProvider, openAiCompatibleConfig } from "./llm";
+import { completeJson } from "./openai-compatible";
 import { loadClassifierPrompt } from "./prompts";
 import { normaliseState } from "@/config/jurisdictions";
 import { contextFromText, emptyContext, mergeContext } from "./context";
@@ -27,7 +28,7 @@ function taxonomyBlock(): string {
     .join("\n");
 }
 
-/** Live classifier: one cheap structured call. */
+/** Live classifier: one cheap structured call to the selected provider. */
 export async function classifyLive(
   text: string,
   opts: { today: string; hint?: DomainId },
@@ -41,19 +42,31 @@ export async function classifyLive(
     .filter(Boolean)
     .join("\n");
 
-  const res = await anthropic().messages.parse({
-    model: models.classifier,
-    max_tokens: 2048,
-    system,
-    output_config: { effort: effort.classifier, format: zodOutputFormat(ClassifierOutput) },
-    messages: [{ role: "user", content: user }],
-  });
+  let out: z.infer<typeof ClassifierOutput>;
+  if (liveProvider() === "openai-compatible") {
+    // A bad reply is a ModelFailure, not a fallback: the refusal fallback is Anthropic's.
+    out = await completeJson({
+      model: openAiCompatibleConfig().classifierModel,
+      system,
+      user,
+      schema: ClassifierOutput,
+      maxTokens: 2048,
+    });
+  } else {
+    const res = await anthropic().messages.parse({
+      model: models.classifier,
+      max_tokens: 2048,
+      system,
+      output_config: { effort: effort.classifier, format: zodOutputFormat(ClassifierOutput) },
+      messages: [{ role: "user", content: user }],
+    });
 
-  if (res.stop_reason === "refusal" || !res.parsed_output) {
-    // Fall back to the keyword router rather than failing the request.
-    return classifyMock(text, opts);
+    if (res.stop_reason === "refusal" || !res.parsed_output) {
+      // Fall back to the keyword router rather than failing the request.
+      return classifyMock(text, opts);
+    }
+    out = res.parsed_output;
   }
-  const out = res.parsed_output;
   return mergeSignals(text, opts.today, {
     route: out.route,
     criminal: out.criminal,

@@ -7,7 +7,7 @@ import path from "node:path";
 import { z } from "zod";
 import { domainIds, OUT_OF_SCOPE } from "../src/config/domains";
 import { confidenceBands } from "../src/config/gating";
-import { llmMode } from "../src/lib/pipeline/llm";
+import { liveModels, liveProvider, llmMode, providerKeyName } from "../src/lib/pipeline/llm";
 import { answerQuery } from "../src/lib/pipeline/run";
 import type { AnswerResponse } from "../src/lib/pipeline/types";
 
@@ -79,11 +79,16 @@ async function main() {
     })
     .slice(0, limit);
 
-  if (mode === "live" && !process.env.ANTHROPIC_API_KEY) {
-    console.error("Live mode needs ANTHROPIC_API_KEY.");
-    process.exit(1);
+  if (mode === "live") {
+    const provider = liveProvider();
+    const keyName = providerKeyName(provider);
+    if (keyName && !process.env[keyName]) {
+      console.error(`Live mode with provider ${provider} needs ${keyName}.`);
+      process.exit(1);
+    }
   }
-  console.log(`Running ${items.length} questions from ${file} in ${mode} mode…`);
+  const modelNote = mode === "live" ? `, model ${[...new Set([liveModels().classifier, liveModels().answerer])].join(" + ")}` : "";
+  console.log(`Running ${items.length} questions from ${file} in ${mode} mode${modelNote}…`);
 
   const rows: Row[] = new Array(items.length);
   let next = 0;
@@ -121,7 +126,7 @@ async function main() {
   );
   process.stdout.write("\n");
 
-  const md = report(rows, mode, file);
+  const md = report(rows, mode, file, modelNote);
   console.log("\n" + md);
   await fs.mkdir("eval/results", { recursive: true });
   await fs.writeFile("eval/results/latest.md", md);
@@ -169,7 +174,7 @@ async function main() {
 
 const pct = (n: number, d: number) => (d === 0 ? "n/a" : `${((100 * n) / d).toFixed(1)}% (${n}/${d})`);
 
-export function report(rows: Row[], mode: string, file: string): string {
+export function report(rows: Row[], mode: string, file: string, modelNote = ""): string {
   const ok = rows.filter((r) => r.response);
   const n = rows.length;
   const answered = ok.filter((r) => r.response!.status === "answered");
@@ -179,7 +184,7 @@ export function report(rows: Row[], mode: string, file: string): string {
   const auto = ok.filter((r) => r.response!.status === "answered" && !r.response!.escalate);
 
   const lines = [
-    `Run: ${new Date().toISOString().slice(0, 10)}, ${mode} mode, ${n} questions (\`${path.basename(file)}\`)${
+    `Run: ${new Date().toISOString().slice(0, 10)}, ${mode} mode${modelNote}, ${n} questions (\`${path.basename(file)}\`)${
       rows.some((r) => r.error) ? `, ${rows.filter((r) => r.error).length} errors` : ""
     }`,
     "",
