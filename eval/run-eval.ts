@@ -226,9 +226,13 @@ export function report(rows: Row[], mode: string, file: string, modelNote = ""):
 }
 
 // Retrieval opens the verification database; it must be closed for the process to end (see closeDb).
+// A model call that never settles keeps its socket open, which would hold the process, so exit once results are written.
 main()
   .catch((e) => {
     console.error(e);
     process.exitCode = 1;
   })
-  .finally(closeDb);
+  .finally(async () => {
+    await closeDb();
+    process.exit(process.exitCode ?? 0);
+  });
