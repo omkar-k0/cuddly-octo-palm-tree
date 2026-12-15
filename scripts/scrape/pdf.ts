@@ -46,6 +46,11 @@ export interface PdfAct {
   sections: PdfSection[];
   /** Sections that touch a flagged page: their text would be incomplete. */
   skipped: SkippedSection[];
+  /**
+   * Places where the printed section numbers do not run in sequence. Text of a
+   * missed heading is inside the section before it, so a person has to look.
+   */
+  numberingGaps: string[];
 }
 
 export async function readPdfPages(bytes: Uint8Array): Promise<PdfPage[]> {
@@ -58,7 +63,7 @@ export async function readPdfPages(bytes: Uint8Array): Promise<PdfPage[]> {
 const FURNITURE = /^indiacode$/i;
 const FOOTNOTE = /^\d+\.\s+(Substituted|Inserted|Omitted|Numbered|Added|Amended|Deleted|Renumbered|Repealed|Re-enacted)\b/i;
 // "1[53. XXX]1": India Code's stub for an omitted section.
-const OMITTED_STUB = /^\d+\[\s*\d+[A-Z]?\.\s*(XXX|\*+)[^\]]*\]\d*$/i;
+const OMITTED_STUB = /^\d+\[\s*(\d+)[A-Z]?\.\s*(XXX|\*+)[^\]]*\]\d*$/i;
 const CHAPTER = /^CHAPTER\s+[IVXLC]+\.?$/i;
 const SECTION_START = /^(\d+)([A-Z]{0,2})\.\s+(?!(?:Substituted|Inserted|Omitted|Numbered|Added|Amended|Deleted|Renumbered|Repealed)\b)\S/;
 // India Code prints "Heading.- text"; a long heading wraps onto the next line.
@@ -120,12 +125,15 @@ function paragraphs(lines: string[]): string[] {
   return out;
 }
 
-export function splitSections(pages: PdfPage[]): PdfSection[] {
+export function splitSections(pages: PdfPage[]): { sections: PdfSection[]; numberingGaps: string[] } {
   const lines = pages.flatMap(pageLines);
+  const omitted = new Set<number>();
+  const numberingGaps: string[] = [];
   type Open = { number: string; headingLines: string[]; bodyLines: string[]; notes: string[]; firstPage: number; lastPage: number; inHeading: boolean };
   const done: Open[] = [];
   let cur: Open | undefined;
   let lastOrder: number | undefined;
+  let lastNumber = "?";
 
   for (let i = 0; i < lines.length; i++) {
     const { text, page } = lines[i];
@@ -136,7 +144,9 @@ export function splitSections(pages: PdfPage[]): PdfSection[] {
       lastOrder = Infinity;
       continue;
     }
-    if (OMITTED_STUB.test(text)) {
+    const stub = OMITTED_STUB.exec(text);
+    if (stub) {
+      omitted.add(Number(stub[1]));
       if (cur) done.push(cur);
       cur = undefined;
       continue;
@@ -147,9 +157,14 @@ export function splitSections(pages: PdfPage[]): PdfSection[] {
       const window = lines.slice(i, i + 3).map((l) => l.text);
       const headed = window.some((w) => HEADING_END.test(w));
       const inSequence = lastOrder === undefined || (o > lastOrder && o <= lastOrder + MAX_GAP * 1000 + 999);
+      // A heading far ahead of the last one is how a missed heading shows: its sections would fold into the one above.
+      if (headed && !inSequence && lastOrder !== undefined && o > lastOrder) {
+        numberingGaps.push(`A heading numbered ${m[1]}${m[2]} on page ${page} is too far after section ${lastNumber} to be read as the next section`);
+      }
       if (headed && inSequence) {
         if (cur) done.push(cur);
         lastOrder = o;
+        lastNumber = `${m[1]}${m[2]}`;
         cur = { number: `${m[1]}${m[2]}`, headingLines: [], bodyLines: [], notes: [], firstPage: page, lastPage: page, inHeading: true };
         // Everything up to the first ".-" is the heading; the rest of that line starts the body.
         const rest = text.slice(text.indexOf(".") + 1).trim();
@@ -189,7 +204,7 @@ export function splitSections(pages: PdfPage[]): PdfSection[] {
     s.bodyLines.push(text);
   }
 
-  return done.map((s): PdfSection => {
+  const sections = done.map((s): PdfSection => {
     const paras = paragraphs(s.bodyLines.map(stripMarkers));
     if (s.notes.length) paras.push(`Amendment notes: ${s.notes.join(" ")}`);
     return {
@@ -200,6 +215,16 @@ export function splitSections(pages: PdfPage[]): PdfSection[] {
       lastPage: s.lastPage,
     };
   });
+  // Printed sections run 1, 2, 3 ...; a number skipped without an "omitted" stub means a heading was missed
+  // and that section's text sits inside the one before it.
+  sections.forEach((b, i) => {
+    const a = sections[i - 1];
+    if (!a) return;
+    for (let n = parseInt(a.number, 10) + 1; n < parseInt(b.number, 10); n++) {
+      if (!omitted.has(n)) numberingGaps.push(`Section ${n} is not between sections ${a.number} and ${b.number}`);
+    }
+  });
+  return { sections, numberingGaps };
 }
 
 /**
@@ -212,7 +237,7 @@ export function parseActPages(pages: PdfPage[]): PdfAct {
   const flagged = flagPages(pages);
   const flaggedNumbers = new Set(flagged.map((f) => f.page));
   const usable = pages.filter((p) => !flaggedNumbers.has(p.number));
-  const sections = splitSections(usable);
+  const { sections, numberingGaps } = splitSections(usable);
   const written: PdfSection[] = [];
   const skipped: SkippedSection[] = [];
   sections.forEach((s, i) => {
@@ -221,5 +246,5 @@ export function parseActPages(pages: PdfPage[]): PdfAct {
     if (touched.length) skipped.push({ number: s.number, heading: s.heading, pages: touched });
     else written.push(s);
   });
-  return { pageCount: pages.length, flagged, sections: written, skipped };
+  return { pageCount: pages.length, flagged, sections: written, skipped, numberingGaps };
 }

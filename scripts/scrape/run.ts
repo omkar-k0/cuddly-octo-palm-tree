@@ -141,7 +141,7 @@ async function writePdfEntry(e: ManifestEntry, act: IcItem, actId: string, actTi
     });
     written.push(id);
   }
-  const entry: PdfReportEntry = { act: actTitle, state: e.state, pdfName: pdf.name, pageCount: parsed.pageCount, flagged: parsed.flagged, skipped, missing, written };
+  const entry: PdfReportEntry = { act: actTitle, state: e.state, pdfName: pdf.name, pageCount: parsed.pageCount, flagged: parsed.flagged, skipped, missing, numberingGaps: parsed.numberingGaps, written };
   pdfReport.push(entry);
   console.log(`  ${actTitle}${e.state ? ` (${e.state})` : ""}: ${written.length} sections from PDF ${pdf.name}${needsPerson(entry) ? " (see scrape report)" : ""}`);
 }

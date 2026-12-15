@@ -15,11 +15,13 @@ export interface PdfReportEntry {
   skipped: SkippedSection[];
   /** Sections the manifest asked for that the PDF text does not contain. */
   missing: string[];
+  /** Section numbers that do not run in sequence, so some section text may sit inside another. */
+  numberingGaps: string[];
   written: string[];
 }
 
 export function needsPerson(e: PdfReportEntry): boolean {
-  return e.flagged.length > 0 || e.skipped.length > 0 || e.missing.length > 0;
+  return e.flagged.length > 0 || e.skipped.length > 0 || e.missing.length > 0 || e.numberingGaps.length > 0;
 }
 
 export function formatReport(entries: PdfReportEntry[], date: string): string {
@@ -43,6 +45,11 @@ export function formatReport(entries: PdfReportEntry[], date: string): string {
     if (e.skipped.length) {
       out.push("Matching sections not written, because they touch those pages:", "");
       for (const s of e.skipped) out.push(`- Section ${s.number}, ${s.heading} (page ${s.pages.join(", ")})`);
+      out.push("");
+    }
+    if (e.numberingGaps.length) {
+      out.push("Section numbers that do not run in sequence (the text of a missed section may be inside the one before it, so check those sections against the PDF):", "");
+      for (const g of e.numberingGaps) out.push(`- ${g}`);
       out.push("");
     }
     if (e.missing.length) {

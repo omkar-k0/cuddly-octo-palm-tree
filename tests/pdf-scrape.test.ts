@@ -19,6 +19,8 @@ describe("text-layer PDF page", () => {
     const act = parseActPages(await readPdfPages(await fixture("karnataka-rent-act-pp46-49.pdf")));
     expect(act.pageCount).toBe(4);
     expect(act.flagged).toEqual([]);
+    // The skip from 52 to 54 is the omitted section 53, which the PDF prints as a stub.
+    expect(act.numberingGaps).toEqual([]);
     // Page 46 opens with the tail of section 49 (its heading is on page 45): that is not a section.
     // Section 53 is printed as an omitted stub and is not a section either.
     expect(act.sections.map((s) => s.number)).toEqual(["50", "51", "52", "54", "55", "56", "57"]);
@@ -81,16 +83,46 @@ describe("scanned page", () => {
   });
 });
 
+describe("a section heading the parser does not recognise", () => {
+  // Real pages of the Act with one heading damaged, the way an odd line break in another PDF would.
+  const damaged = async (from: string, to: string) => {
+    const pages = await readPdfPages(await fixture("karnataka-rent-act-pp46-49.pdf"));
+    expect(pages[0].text).toContain(from);
+    return parseActPages(pages.map((p) => ({ ...p, text: p.text.replace(from, to) })));
+  };
+
+  it("is reported, because its text is now inside the section before it", async () => {
+    const act = await damaged("51. Proceedings by or against legal representatives.- (1) Any", "(1) Any");
+    expect(act.sections.map((s) => s.number)).toEqual(["50", "52", "54", "55", "56", "57"]);
+    expect(act.sections[0].body).toContain("(1) Any application made, appeal preferred");
+    expect(act.numberingGaps).toEqual(["Section 51 is not between sections 50 and 52"]);
+  });
+
+  it("is reported when the next heading is numbered too far ahead to be accepted", async () => {
+    const act = await damaged("51. Proceedings by or against legal representatives.- (1) Any", "91. Proceedings by or against legal representatives.- (1) Any");
+    expect(act.numberingGaps).toEqual([
+      "A heading numbered 91 on page 1 is too far after section 50 to be read as the next section",
+      "Section 51 is not between sections 50 and 52",
+    ]);
+  });
+});
+
 describe("scrape report", () => {
-  const clean: PdfReportEntry = { act: "The Karnataka Rent Act, 1999", state: "Karnataka", pdfName: "34_of_2001_e.pdf", pageCount: 63, flagged: [], skipped: [], missing: [], written: ["a", "b"] };
+  const clean: PdfReportEntry = { act: "The Karnataka Rent Act, 1999", state: "Karnataka", pdfName: "34_of_2001_e.pdf", pageCount: 63, flagged: [], skipped: [], missing: [], numberingGaps: [], written: ["a", "b"] };
 
   it("lists the scanned page and the section left unwritten for a person", async () => {
     const act = parseActPages(await readPdfPages(await fixture("karnataka-rent-act-p46-then-scanned.pdf")));
-    const entry: PdfReportEntry = { ...clean, pageCount: act.pageCount, flagged: act.flagged, skipped: act.skipped, written: act.sections.map((s) => s.number) };
+    const entry: PdfReportEntry = { ...clean, pageCount: act.pageCount, flagged: act.flagged, skipped: act.skipped, numberingGaps: act.numberingGaps, written: act.sections.map((s) => s.number) };
     expect(needsPerson(entry)).toBe(true);
     const md = formatReport([entry], "2026-12-15");
     expect(md).toContain("- Page 2: no text layer, 0 letters and digits found");
     expect(md).toContain("- Section 52, Landlord and tenant to furnish particulars (page 2)");
+  });
+
+  it("lists section numbers that do not run in sequence", () => {
+    const entry = { ...clean, numberingGaps: ["Section 51 is not between sections 50 and 52"] };
+    expect(needsPerson(entry)).toBe(true);
+    expect(formatReport([entry], "2026-12-15")).toContain("- Section 51 is not between sections 50 and 52");
   });
 
   it("says nothing needs a person when every page has text", () => {
