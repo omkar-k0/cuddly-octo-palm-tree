@@ -52,17 +52,23 @@ export class LocalFileRetriever implements Retriever {
       effectiveStatus({ hash: d.hash, frontMatterVerified: d.meta.verified }, decisions.get(d.meta.id));
     // Law specific to the user's state or city is preferred over general law,
     // so it is boosted after filtering (it already applies, by construction).
+    // The score returned is the plain BM25 relevance: a boost is a preference,
+    // not evidence, and counting it let a weak match on a state Act raise the
+    // answer's confidence. Ranking and the minimum-score floor still use the
+    // boosted value, so which sources reach the model is unchanged.
     const results = index
       .search(text, k * 3, ({ doc }) => applies(doc.meta, ctx) && status(doc) !== "rejected")
       .map((r) => ({
         passage: r.item.passage,
         // The verified flag shown to users is the source's, from the lawyer's current decision.
         doc: { ...r.item.doc, meta: { ...r.item.doc.meta, verified: status(r.item.doc) === "verified" } },
-        score: r.item.doc.meta.jurisdiction === "central" ? r.score : r.score * LOCAL_BOOST,
+        score: r.score,
+        rank: r.item.doc.meta.jurisdiction === "central" ? r.score : r.score * LOCAL_BOOST,
       }))
-      .filter((r) => r.score >= this.minScore)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, k);
+      .filter((r) => r.rank >= this.minScore)
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, k)
+      .map(({ doc, passage, score }) => ({ doc, passage, score }));
 
     // Reviewer names: only when reviewers are shown by name, and only for verified sources.
     // In anonymous mode this block is skipped, so there are no account lookups at all.

@@ -45,8 +45,9 @@
    service that began before and ended after), the repeal-and-savings
    provisions decide which law applies. V0 shows both regimes when the date
    falls in November 2025 or is unknown. Is that the right behaviour?
-7. **State coverage.** State tenancy law is in for Maharashtra and Delhi.
-   Karnataka's Rent Act is on India Code only as a PDF. Which states next?
+7. **State coverage.** State tenancy law is in for Maharashtra, Delhi and
+   Karnataka (the Karnataka Rent Act, 1999 is read from its PDF on India
+   Code). Which states next?
    No city or village-level instruments are in the library yet, although the
    system supports them.
 8. **Case law.** Still statutes only. Which judgments should go in first?

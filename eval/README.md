@@ -5,10 +5,11 @@ labelled questions, with the table copied into the top-level README.
 
 ## 1. The questions
 
-`eval/questions.jsonl` holds 30 labelled questions written by Claude at the
-product owner's request (12 Employment, 6 Real Estate, 4 Corporate, 4
+`eval/questions.jsonl` holds 33 labelled questions written by Claude at the
+product owner's request (12 Employment, 9 Real Estate, 4 Corporate, 4
 Technology & IP, 4 out of scope; including criminal, urgent-deadline,
-date-dependent, state-dependent and Hinglish cases). **The labels need
+date-dependent, state-dependent and Hinglish cases). q31 to q33 are Karnataka
+tenancy questions that expect sections of the Karnataka Rent Act, 1999. **The labels need
 review by a lawyer**: a model wrote both the system and its test, which
 inflates scores. Add or change questions in the same format, one JSON object per line. See
 `questions.example.jsonl` for the format (those four are examples, not part

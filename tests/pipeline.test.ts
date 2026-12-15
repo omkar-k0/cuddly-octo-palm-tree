@@ -50,6 +50,19 @@ describe("answerQuery (mock mode)", () => {
     }
   });
 
+  // Intent: a loose match with a state Act must not raise the answer's confidence. The Karnataka
+  // Rent Act has no security-deposit section; its deposit sections are about paying rent to the Controller.
+  it("does not reach high confidence on a loose match with a state Act", async () => {
+    const { response } = await run("Landlord won't return my 2 lakh security deposit after I vacated. I'm in Bangalore.");
+    expect(response.status).toBe("answered");
+    expect(response.confidence).toBeLessThan(0.8);
+  });
+
+  it("still ranks the state Act first when it matches the question closely", async () => {
+    const { response } = await run("Do I need to register an 11 month rent agreement in Maharashtra?");
+    expect(response.citations[0].source_id).toBe("ic-maharashtra-rent-control-1999-maharashtra-s55");
+  });
+
   it("scrubs PII and reports it", async () => {
     const { response } = await run("My name is Ravi Shah, phone 9876543210. My employer has not paid my salary.");
     expect(response.redactions.map((r) => r.type).sort()).toEqual(["name", "phone"]);

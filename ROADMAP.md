@@ -36,7 +36,9 @@ spec, with its decisions and user stories, is in
    still verify whole sources.
 3. **PDF ingestion.** Many state Acts on India Code exist only as PDFs (for
    example the Karnataka Rent Act). Add a PDF-to-text step to the scraper,
-   with a quality check that flags pages that need OCR or a human.
+   with a quality check that flags pages that need OCR or a human. Added:
+   `scripts/scrape/pdf.ts` reads the text layer (no OCR), the scrape report
+   lists unreadable pages, and the Karnataka Rent Act, 1999 proves it.
 4. **CI on GitHub.** A workflow that runs typecheck, lint, tests and build
    on every pull request. Added 21 Nov 2026 (`.github/workflows/ci.yml`);
    locally all four pass (203 tests, lint 0 errors and 4 warnings).

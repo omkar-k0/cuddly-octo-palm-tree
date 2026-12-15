@@ -14,32 +14,55 @@ const USER_AGENT = "legal-first-info-research/0.1 (non-commercial source indexin
 const MIN_INTERVAL_MS = 1000;
 
 let last = 0;
-async function politeFetch(url: string): Promise<unknown> {
-  const key = crypto.createHash("sha1").update(url).digest("hex");
-  const file = path.join(CACHE_DIR, `${key}.json`);
-  try {
-    return JSON.parse(await fs.readFile(file, "utf8"));
-  } catch {
-    /* not cached */
-  }
+
+/** Rate-limited GET with retries. `read` turns the response into the bytes the cache stores. */
+async function politeGet(url: string, accept: string, read: (res: Response) => Promise<Uint8Array>): Promise<Uint8Array> {
   const wait = last + MIN_INTERVAL_MS - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   for (let attempt = 1; attempt <= 4; attempt++) {
     last = Date.now();
     try {
-      const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json" } });
+      const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: accept } });
       if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${url}`), { fatal: true });
-      const json = await res.json();
-      await fs.mkdir(CACHE_DIR, { recursive: true });
-      await fs.writeFile(file, JSON.stringify(json));
-      return json;
+      return await read(res);
     } catch (e) {
       if ((e as { fatal?: boolean }).fatal || attempt === 4) throw e;
       await new Promise((r) => setTimeout(r, 2000 * attempt));
     }
   }
   throw new Error("unreachable");
+}
+
+async function cached(url: string, ext: string): Promise<Uint8Array | undefined> {
+  const key = crypto.createHash("sha1").update(url).digest("hex");
+  try {
+    return await fs.readFile(path.join(CACHE_DIR, `${key}.${ext}`));
+  } catch {
+    return undefined;
+  }
+}
+
+async function remember(url: string, ext: string, bytes: Uint8Array) {
+  const key = crypto.createHash("sha1").update(url).digest("hex");
+  await fs.mkdir(CACHE_DIR, { recursive: true });
+  await fs.writeFile(path.join(CACHE_DIR, `${key}.${ext}`), bytes);
+}
+
+async function politeFetch(url: string): Promise<unknown> {
+  const hit = await cached(url, "json");
+  if (hit) return JSON.parse(Buffer.from(hit).toString("utf8"));
+  const bytes = await politeGet(url, "application/json", async (res) => new TextEncoder().encode(JSON.stringify(await res.json())));
+  await remember(url, "json", bytes);
+  return JSON.parse(Buffer.from(bytes).toString("utf8"));
+}
+
+async function politeFetchBytes(url: string): Promise<Uint8Array> {
+  const hit = await cached(url, "pdf");
+  if (hit) return hit;
+  const bytes = await politeGet(url, "application/pdf", async (res) => new Uint8Array(await res.arrayBuffer()));
+  await remember(url, "pdf", bytes);
+  return bytes;
 }
 
 type Md = Record<string, { value: string }[]>;
@@ -121,4 +144,30 @@ export function htmlToText(html: string): string {
     .map((l) => l.trim())
     .filter(Boolean)
     .join("\n\n");
+}
+
+export interface ActPdf {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/**
+ * The PDF India Code serves for an Act that has no section-by-section text.
+ * An Act can carry one PDF per language ("34_of_2001_e.pdf" English,
+ * "34_of_2001_(k).pdf" Kannada); the English one is preferred because the
+ * answer model and the lawyers read English.
+ */
+export async function actPdf(act: IcItem): Promise<ActPdf | undefined> {
+  const bundles = (await politeFetch(`${BASE}/core/items/${act.uuid}/bundles`)) as {
+    _embedded: { bundles: { name: string; _links: { bitstreams: { href: string } } }[] };
+  };
+  const original = bundles._embedded.bundles.find((b) => b.name === "ORIGINAL");
+  if (!original) return undefined;
+  const streams = (await politeFetch(original._links.bitstreams.href)) as {
+    _embedded: { bitstreams: { uuid: string; name: string }[] };
+  };
+  const pdfs = streams._embedded.bitstreams.filter((b) => /\.pdf$/i.test(b.name));
+  const pick = pdfs.find((b) => /_e\.pdf$/i.test(b.name)) ?? pdfs[0];
+  if (!pick) return undefined;
+  return { name: pick.name, bytes: await politeFetchBytes(`${BASE}/core/bitstreams/${pick.uuid}/content`) };
 }
