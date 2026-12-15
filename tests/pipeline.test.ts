@@ -50,9 +50,8 @@ describe("answerQuery (mock mode)", () => {
     }
   });
 
-  // Source of intent: the captain's decision on the Karnataka review (DEF-7, F1): sections that only
-  // loosely match a question must not raise the answer's confidence. The Karnataka Rent Act has no
-  // security-deposit section; its deposit sections are about paying rent to the Controller.
+  // Intent: a loose match with a state Act must not raise the answer's confidence. The Karnataka
+  // Rent Act has no security-deposit section; its deposit sections are about paying rent to the Controller.
   it("does not reach high confidence on a loose match with a state Act", async () => {
     const { response } = await run("Landlord won't return my 2 lakh security deposit after I vacated. I'm in Bangalore.");
     expect(response.status).toBe("answered");
