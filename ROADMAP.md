@@ -8,7 +8,7 @@ the end.
 | Version | Theme | Scope |
 |---|---|---|
 | **V1** | Deeper India, ready for the public | Case law, more states and city rules, dashboard upgrades, insights articles, launch safety |
-| V2 | Not yet scoped | Candidates left over: live answers and the real eval (needs the API key), Hindi and regional languages, find an advocate |
+| V2 | Not yet scoped | Candidates left over: live answers and the real eval (needs an Experiential Labs key), Hindi and regional languages, find an advocate |
 | **V3** | Germany, in parallel | The same four areas under German law, same product, separate source library and legal pages |
 
 One rule runs through all of it: **nothing ships as "done" without eval
@@ -21,17 +21,19 @@ or improve the scores in the README.
 
 ### Milestone 0: foundations (first, about 1 week)
 
-Small changes that make everything after cheaper, including V3.
+Small changes that make everything after cheaper, including V3. The agreed
+spec, with its decisions and user stories, is in
+[docs/specs/milestone-0-spec.md](docs/specs/milestone-0-spec.md).
 
 1. **Country dimension.** Add `country` (`IN` now, `DE` in V3) to sources,
    the domain taxonomy, prompts and legal pages. Today India is implied
    everywhere; making it explicit now means Germany is configuration and
    content later, not a rewrite.
 2. **Passages, not whole files.** Judgments and long state Acts are too long
-   to send whole. Split documents into paragraph-level passages with stable
-   ids (`<source-id>#p12`), so citations can pinpoint "para 12" and the
-   answer model gets only what matters. Statute sections stay one passage
-   each unless very long.
+   to send whole. Every source splits at every paragraph into passages with
+   stable ids (`<source-id>#p12`), each carrying its lead-in, so citations can
+   pinpoint "para 12" and the answer model gets the top 12 passages. Lawyers
+   still verify whole sources.
 3. **PDF ingestion.** Many state Acts on India Code exist only as PDFs (for
    example the Karnataka Rent Act). Add a PDF-to-text step to the scraper,
    with a quality check that flags pages that need OCR or a human.
@@ -61,7 +63,8 @@ The site is public. Before telling anyone about it:
 6. **Accessibility pass** (keyboard, screen reader, contrast) on the home,
    ask and admin pages.
 7. **Legal pages finished**: placeholders filled, then reviewed by an
-   advocate. Needs your entity details and Anthropic data terms.
+   advocate. Needs your entity details and the live-answer provider's data
+   terms (Experiential Labs).
 8. **Search indexing**: switch on only once the legal pages are reviewed and
    enough sources are verified. **[decide the threshold]**
 
@@ -231,7 +234,7 @@ sources, prompts and legal pages.
 2. **Impressum** (Digitale-Dienste-Gesetz, § 5): a full legal notice with a
    responsible person and address.
 3. **DSGVO/GDPR** in place of the DPDP Act: a privacy notice with a legal
-   basis, a data-processing agreement with Anthropic and Vercel, transfers
+   basis, a data-processing agreement with Experiential Labs and Vercel, transfers
    outside the EU (EU–US Data Privacy Framework or standard contractual
    clauses), and an EU hosting region.
 4. **TDDDG** for anything stored on the device (our disclaimer
@@ -274,4 +277,4 @@ sources, prompts and legal pages.
 | 7 | Two-person sign-off everywhere, or optional | Milestone 4 | Required for judgments and corrections; optional for scraped statutes |
 | 8 | Email provider for lawyer invites | Milestone 4 | Resend |
 | 9 | Germany: `/de` or its own domain; who is the German reviewing lawyer | V3 spike | Own domain, EU region |
-| 10 | Anthropic API key (still blocks live answers and the real eval) | Any time | As soon as possible: every V1 eval gate assumes live mode |
+| 10 | Experiential Labs API key for DeepSeek (still blocks live answers and the real eval) | Any time | As soon as possible: every V1 eval gate assumes live mode |
