@@ -1,7 +1,6 @@
 /**
  * The live eval starts questions at least --gap-ms apart, so a run on the free
- * plan (10 requests a minute per model) stays under its limit. Spec: the
- * captain's words for the live DeepSeek run, "pace requests".
+ * plan (10 requests a minute per model) stays under its limit.
  */
 import { describe, expect, it } from "vitest";
 import { type Clock, createPacer } from "../eval/pace";
