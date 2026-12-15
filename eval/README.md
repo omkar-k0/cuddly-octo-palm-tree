@@ -36,9 +36,21 @@ npm run eval -- --mode mock --write-readme --allow-mock   # labelled mock baseli
 ```
 
 Results go to `eval/results/` (git-ignored): `latest.md` (the table) and
-`latest.json` (per-question detail). `--write-readme` refuses mock runs
+`latest.json` (per-question detail, with each question's `started_at`).
+`--write-readme` refuses mock runs
 unless `--allow-mock` is given, and then labels the table as a mock baseline.
-A live run's table names the model(s) it ran on.
+A live run's table names the provider and the model(s) it ran on.
+
+**Pacing a live run.** The free plan allows 10 requests a minute per model, and
+each question makes two calls to the same model. `--gap-ms 15000` starts each
+question at least 15 seconds after the previous one, which is at most 8 calls a
+minute. Use it with `--concurrency 1` for the free plan:
+
+```bash
+LLM_PROVIDER=openai-compatible npm run eval -- --mode live --concurrency 1 --gap-ms 15000 --write-readme
+```
+
+The default gap is 0 (no pacing).
 
 ## 3. Metrics
 

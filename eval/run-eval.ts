@@ -1,6 +1,6 @@
 /**
  * Eval runner. Usage: npm run eval -- [--file path] [--mode live|mock]
- *                                     [--concurrency n] [--limit n] [--write-readme]
+ *                                     [--concurrency n] [--limit n] [--gap-ms ms] [--write-readme]
  */
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -11,6 +11,7 @@ import { closeDb } from "../src/lib/db";
 import { liveModels, liveProvider, llmMode, providerKeyName } from "../src/lib/pipeline/llm";
 import { answerQuery } from "../src/lib/pipeline/run";
 import type { AnswerResponse } from "../src/lib/pipeline/types";
+import { createPacer, realClock } from "./pace";
 
 const Item = z.object({
   id: z.string(),
@@ -54,6 +55,8 @@ interface Row {
   /** Was an expected source retrieved, that is, was any of its passages among the retrieved ones? */
   retrieval_hit: boolean | null;
   correct: boolean;
+  /** When this question's calls started (after pacing), for checking the request rate in latest.json. */
+  started_at?: string;
 }
 
 async function main() {
@@ -61,6 +64,9 @@ async function main() {
   const mode = (arg("mode") as "live" | "mock" | undefined) ?? llmMode();
   const concurrency = Number(arg("concurrency") ?? 3);
   const limit = arg("limit") ? Number(arg("limit")) : undefined;
+  const gapMs = Number(arg("gap-ms") ?? 0);
+  if (!Number.isFinite(gapMs) || gapMs < 0) throw new Error(`--gap-ms must be 0 or more, not "${arg("gap-ms")}".`);
+  const pace = createPacer(gapMs, realClock);
 
   let raw: string;
   try {
@@ -88,7 +94,8 @@ async function main() {
       process.exit(1);
     }
   }
-  const modelNote = mode === "live" ? `, model ${[...new Set([liveModels().classifier, liveModels().answerer])].join(" + ")}` : "";
+  const live = mode === "live" ? liveModels() : null;
+  const modelNote = live ? `, provider ${live.provider}, model ${[...new Set([live.classifier, live.answerer])].join(" + ")}` : "";
   console.log(`Running ${items.length} questions from ${file} in ${mode} mode${modelNote}…`);
 
   const rows: Row[] = new Array(items.length);
@@ -98,6 +105,8 @@ async function main() {
       while (next < items.length) {
         const i = next++;
         const item = items[i];
+        await pace();
+        const started_at = new Date().toISOString();
         try {
           const { response, trace } = await answerQuery(item.question, { mode });
           const routing_ok = trace.classification.route === item.expected_domain;
@@ -117,9 +126,10 @@ async function main() {
             citation_hit,
             retrieval_hit,
             correct: routing_ok && escalate_ok && citation_hit !== false,
+            started_at,
           };
         } catch (e) {
-          rows[i] = { item, error: (e as Error).message, routing_ok: false, escalate_ok: false, citation_hit: null, retrieval_hit: null, correct: false };
+          rows[i] = { item, error: (e as Error).message, routing_ok: false, escalate_ok: false, citation_hit: null, retrieval_hit: null, correct: false, started_at };
         }
         process.stdout.write(rows[i].error ? "E" : rows[i].correct ? "." : "x");
       }
@@ -149,6 +159,7 @@ async function main() {
         retrieval_hit: r.retrieval_hit,
         correct: r.correct,
         error: r.error,
+        started_at: r.started_at,
       })),
       null,
       2,
