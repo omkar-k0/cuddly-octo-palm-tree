@@ -117,6 +117,20 @@ describe("completeJson against a stub gateway", () => {
     expect(seen).toHaveLength(2);
   });
 
+  it("gives up at its deadline, once, even when the request never settles", async () => {
+    const hung = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>(() => {}));
+    try {
+      const started = Date.now();
+      const e = await failureOf(call({ timeoutMs: 200, retries: 1 }));
+      expect(e.kind).toBe("connection");
+      // A timeout is not retried: the route's time budget would be gone.
+      expect(hung).toHaveBeenCalledTimes(1);
+      expect(Date.now() - started).toBeLessThan(5_000);
+    } finally {
+      hung.mockRestore();
+    }
+  });
+
   it("fails without calling out when no key is set", async () => {
     const e = await failureOf(call({ config: { ...config(), apiKey: undefined } }));
     expect(e.kind).toBe("config");

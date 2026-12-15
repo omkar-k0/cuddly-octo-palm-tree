@@ -52,6 +52,58 @@ function unfence(text: string): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Runs one attempt under a deadline of our own. The attempt settles at the
+ * deadline even if the request misses it or ignores its abort signal; the
+ * signal still aborts the request when the deadline passes.
+ */
+async function within<T>(ms: number, attempt: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new DOMException("The model call timed out.", "TimeoutError");
+      controller.abort(error);
+      reject(error);
+    }, ms);
+  });
+  try {
+    return await Promise.race([attempt(controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One HTTP attempt: the status of a failed reply, or the reply's content, or a body that is not JSON. */
+type Reply = { kind: "http"; status: number } | { kind: "invalid" } | { kind: "ok"; content: unknown };
+
+async function send<T>(cfg: OpenAiCompatibleConfig, call: JsonCall<T>, signal: AbortSignal): Promise<Reply> {
+  const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify({
+      model: call.model,
+      max_tokens: call.maxTokens,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: withSchema(call.system, call.schema) },
+        { role: "user", content: call.user },
+      ],
+    }),
+    signal,
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    return { kind: "http", status: res.status };
+  }
+  try {
+    const reply = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+    return { kind: "ok", content: reply.choices?.[0]?.message?.content };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+/**
  * One chat-completions call on an OpenAI-compatible endpoint, asking for JSON
  * output and validating it with the caller's zod schema. Anything else is a
  * ModelFailure. Server-side only: the key never leaves this process.
@@ -60,24 +112,12 @@ export async function completeJson<T>(call: JsonCall<T>): Promise<T> {
   const cfg = call.config ?? openAiCompatibleConfig();
   if (!cfg.apiKey) throw new ModelFailure("config");
   const retries = call.retries ?? 1;
+  const timeoutMs = call.timeoutMs ?? 55_000;
 
   for (let attempt = 0; ; attempt++) {
-    let res: Response;
+    let reply: Reply;
     try {
-      res = await fetch(`${cfg.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
-        body: JSON.stringify({
-          model: call.model,
-          max_tokens: call.maxTokens,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: withSchema(call.system, call.schema) },
-            { role: "user", content: call.user },
-          ],
-        }),
-        signal: AbortSignal.timeout(call.timeoutMs ?? 55_000),
-      });
+      reply = await within(timeoutMs, (signal) => send(cfg, call, signal));
     } catch (e) {
       // A timeout is not retried: the route's time budget would be gone.
       const timedOut = e instanceof DOMException && e.name === "TimeoutError";
@@ -88,23 +128,17 @@ export async function completeJson<T>(call: JsonCall<T>): Promise<T> {
       throw new ModelFailure("connection");
     }
 
-    if (!res.ok) {
-      const transient = res.status === 429 || res.status >= 500;
+    if (reply.kind === "http") {
+      const transient = reply.status === 429 || reply.status >= 500;
       if (transient && attempt < retries) {
-        await res.body?.cancel();
         await sleep((call.retryDelayMs ?? 500) * 2 ** attempt);
         continue;
       }
-      throw new ModelFailure(res.status === 429 ? "rate_limited" : "http", res.status);
+      throw new ModelFailure(reply.status === 429 ? "rate_limited" : "http", reply.status);
     }
+    if (reply.kind === "invalid") throw new ModelFailure("invalid_json");
 
-    let content: unknown;
-    try {
-      const reply = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-      content = reply.choices?.[0]?.message?.content;
-    } catch {
-      throw new ModelFailure("invalid_json");
-    }
+    const content = reply.content;
     if (typeof content !== "string" || !content.trim()) throw new ModelFailure("empty");
 
     let json: unknown;

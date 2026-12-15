@@ -6,35 +6,32 @@ Indian law, plus a clear signal when to see an advocate. **Legal
 information, not legal advice**, and every answer says so.
 
 V0 status: all four domains have sources scraped from India Code; the law is
-chosen by when the events happened and where. Not done until the live eval
-runs (needs an API key) and a lawyer reviews sources, eval labels and the
-legal pages. Plan in [PLAN.md](PLAN.md), open
-questions in [QUESTIONS.md](QUESTIONS.md).
+chosen by when the events happened and where. Not done until a lawyer
+reviews sources, eval labels and the legal pages. Plan in
+[PLAN.md](PLAN.md), open questions in [QUESTIONS.md](QUESTIONS.md).
 
 ## Eval
 
 <!-- EVAL:START -->
-> **Mock baseline, not a quality result.** Keyword classifier and template answers stand in for the models; retrieval, rules and the gate are real. The live run replaces this table once an API key is set.
-
-Run: 2026-12-15, mock mode, 30 questions (`questions.jsonl`)
+Run: 2026-12-15, live mode, provider openai-compatible, model deepseek-v4.1-flash-1017, 33 questions (`questions.jsonl`)
 
 | Metric | Result |
 |---|---|
-| Routing accuracy | 96.7% (29/30) |
-| Citation presence (answered with ≥1 valid citation) | 100.0% (26/26) |
-| In-scope questions given a cited answer | 100.0% (26/26) |
-| Expected source retrieved (recall@k) | 90.0% (18/20) |
-| Expected-citation hit rate | 80.0% (16/20) |
-| Escalation agreement | 90.0% (27/30) |
-| Auto-handled (answered, not escalated) | 63.3% (19/30) |
-| Overall accuracy | 76.7% (23/30) |
+| Routing accuracy | 100.0% (33/33) |
+| Citation presence (answered with ≥1 valid citation) | 100.0% (25/25) |
+| In-scope questions given a cited answer | 86.2% (25/29) |
+| Expected source retrieved (recall@k) | 91.3% (21/23) |
+| Expected-citation hit rate | 87.0% (20/23) |
+| Escalation agreement | 78.8% (26/33) |
+| Auto-handled (answered, not escalated) | 39.4% (13/33) |
+| Overall accuracy | 75.8% (25/33) |
 
 | Confidence band | Questions | Accuracy |
 |---|---|---|
-| Low (0.0–0.4) | 4 | 100.0% (4/4) |
-| Guarded (0.4–0.6) | 0 | n/a |
-| Moderate (0.6–0.8) | 5 | 60.0% (3/5) |
-| High (0.8–1.0) | 21 | 76.2% (16/21) |
+| Low (0.0–0.4) | 10 | 80.0% (8/10) |
+| Guarded (0.4–0.6) | 7 | 42.9% (3/7) |
+| Moderate (0.6–0.8) | 9 | 88.9% (8/9) |
+| High (0.8–1.0) | 7 | 85.7% (6/7) |
 <!-- EVAL:END -->
 
 ## Lawyer verification dashboard
