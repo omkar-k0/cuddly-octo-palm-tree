@@ -1,6 +1,6 @@
 /**
  * What to fetch from India Code, per domain. Edit freely; re-run
- * `npm run scrape` to regenerate sources/<domain>/ic-*.md.
+ * `npm run scrape` to regenerate sources/<country>/<domain>/ic-*.md.
  *
  * - sections: section numbers as India Code lists them ("25F", "53")
  * - titleMatch: alternatively, pick sections whose heading matches (state Acts)
@@ -9,9 +9,12 @@
  *   companion notifications, per India Code's legislative history). The Acts
  *   they replace apply to events up to 20 Nov 2025.
  */
-import type { DomainId } from "../../src/config/domains";
+import type { Country } from "../../src/config/countries";
+import { sourcesDir, type DomainId } from "../../src/config/domains";
 
 export interface ManifestEntry {
+  /** Defaults to IN: India Code is the only scraped register. */
+  country?: Country;
   domain: DomainId;
   act: string;
   /** Where the law applies (jurisdiction). Omit for law that applies across India. */
@@ -26,6 +29,11 @@ export interface ManifestEntry {
   note?: string;
 }
 
+export const entryCountry = (e: ManifestEntry): Country => e.country ?? "IN";
+
+/** Where an entry's sources are written, relative to the repo root. */
+export const entryDir = (e: ManifestEntry): string => sourcesDir(e.domain, entryCountry(e));
+
 const LABOUR_CODES_FROM = "2025-11-21";
 const CODE_NOTE = "In force from 21 Nov 2025. Applies to events on or after that date.";
 
@@ -37,7 +45,7 @@ export const manifest: ManifestEntry[] = [
   // ── 02 Employment: Acts replaced by the Codes (until 20 Nov 2025) ──────
   // India Code no longer hosts the text of these repealed central Acts (only
   // a "Rep., Act 36 of 2020" stub), so they are kept as hand-written files in
-  // sources/employment/ with effective_until: 2025-11-20. See QUESTIONS.md.
+  // sources/in/employment/ with effective_until: 2025-11-20. See QUESTIONS.md.
   // ── 02 Employment: unaffected by the Codes ─────────────────────────────
   { domain: "employment", act: "The Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013", sections: ["3", "4", "9", "11", "13", "19"], keywords: ["posh", "sexual harassment", "internal committee", "workplace", "complaint"] },
   { domain: "employment", act: "The Indian Contract Act, 1872", sections: ["27"], keywords: ["non-compete", "restraint of trade", "bond", "employment agreement", "competitor", "join a competitor", "after leaving", "offer letter", "enforceable", "restriction"] },

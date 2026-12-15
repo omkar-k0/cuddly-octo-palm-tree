@@ -1,6 +1,6 @@
 /**
  * Fetch the sections listed in manifest.ts from India Code and write them to
- * sources/<domain>/ic-*.md. Everything is written with verified: false; a
+ * sources/<country>/<domain>/ic-*.md. Everything is written with verified: false; a
  * lawyer flips it after checking. Re-running overwrites ic-* files only.
  *
  *   npm run scrape                # all
@@ -9,7 +9,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { findAct, htmlToText, mdv, PUBLIC_BASE, sectionsOf, type IcItem } from "./indiacode";
-import { manifest, type ManifestEntry } from "./manifest";
+import { entryCountry, entryDir, manifest, type ManifestEntry } from "./manifest";
 
 const today = new Date().toISOString().slice(0, 10);
 const onlyDomain = (() => {
@@ -70,7 +70,7 @@ async function writeEntry(e: ManifestEntry) {
     const missing = e.sections.filter((x) => !got.has(x.toLowerCase()));
     if (missing.length) console.warn(`  ! ${actTitle}: sections not found: ${missing.join(", ")}`);
   }
-  const dir = path.join("sources", e.domain);
+  const dir = entryDir(e);
   await fs.mkdir(dir, { recursive: true });
   let written = 0;
   for (const s of wanted) {
@@ -86,6 +86,7 @@ async function writeEntry(e: ManifestEntry) {
     const fm = [
       "---",
       `id: ${id}`,
+      `country: ${entryCountry(e)}`,
       "type: statute",
       `title: ${yaml(heading)}`,
       `act: ${yaml(actTitle)}`,

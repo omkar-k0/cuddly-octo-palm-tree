@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerQuery } from "@/lib/pipeline/run";
 import { LocalFileRetriever, loadDomainDocuments } from "@/lib/retrieval/local";
-import { domains } from "@/config/domains";
+import { domains, promptFile } from "@/config/domains";
 
 describe("source library", () => {
   it("every employment seed parses", async () => {
@@ -10,9 +10,10 @@ describe("source library", () => {
     expect(new Set(docs.map((d) => d.meta.id)).size).toBe(docs.length);
   });
 
-  it("every domain has a prompt file", async () => {
+  it("every domain has a prompt file for each of its countries", async () => {
     const fs = await import("node:fs/promises");
-    for (const d of domains) await expect(fs.access(d.promptFile)).resolves.toBeUndefined();
+    for (const d of domains)
+      for (const c of d.countries) await expect(fs.access(promptFile(d.id, c))).resolves.toBeUndefined();
   });
 
   it("retrieves the gratuity provision for a gratuity question", async () => {

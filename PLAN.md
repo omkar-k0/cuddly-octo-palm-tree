@@ -21,7 +21,8 @@ Legal information, not legal advice; every answer says so.
 
 One file: `src/config/domains.ts`. Each domain has an id, number (01–04),
 title, blurb, sub-topics, router keywords, a system-prompt file under
-`prompts/domains/`, and a source folder under `sources/`.
+`prompts/<country>/domains/`, and a source folder under `sources/<country>/`.
+Each domain lists the countries it serves (`IN` today).
 
 | # | Domain | Example sub-topics |
 |---|---|---|
@@ -36,7 +37,7 @@ title, blurb, sub-topics, router keywords, a system-prompt file under
 query
   → PII scrub (names, phones, Aadhaar, PAN, emails, other IDs)      src/lib/privacy/scrub.ts
   → classifier (Haiku): domain | out_of_scope, criminal?, deadline   src/lib/pipeline/classify.ts
-  → retrieval: top-k passages from sources/<domain>/                 src/lib/retrieval/
+  → retrieval: top-k passages from sources/<country>/<domain>/        src/lib/retrieval/
   → no passages? → "unverifiable", skip the answer model
   → answerer (Opus): JSON only, cites passage ids                    src/lib/pipeline/answer.ts
   → server-side gate                                                 src/lib/pipeline/gate.ts
@@ -98,7 +99,7 @@ interface Retriever {
 ```
 
 V0 implementation: `LocalFileRetriever`, BM25 (Porter stemming) over
-Markdown files in `sources/<domain>/` with YAML front-matter, filtered by the
+Markdown files in `sources/<country>/<domain>/` with YAML front-matter, filtered by the
 query context. The live classifier adds a few legal search terms to the
 query to bridge everyday wording and statutory wording. A vector store can
 replace it behind the same interface later.

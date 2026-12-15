@@ -1,8 +1,9 @@
 # Source library
 
-The answer model may only cite what is in here. One folder per domain (the
-name must match the domain `id` in `src/config/domains.ts`), one Markdown
-file per provision or judgment.
+The answer model may only cite what is in here. One folder per country
+(`in/`, later `de/`), and inside it one folder per domain (the name must
+match the domain `id` in `src/config/domains.ts`), one Markdown file per
+provision or judgment: `sources/in/employment/ida-1947-s25f.md`.
 
 ## Where documents come from
 
@@ -24,6 +25,7 @@ prefer official government sites.
 ```yaml
 ---
 id: ic-code-social-security-2020-s53   # unique, lowercase, dashes
+country: IN                    # required: IN | DE; must match the sources/<country>/ folder
 type: statute                  # statute | rule | judgment | notification
 title: "Payment of gratuity"
 act: "The Code on Social Security, 2020"   # statutes; judgments use case/court/year/citation
@@ -48,6 +50,10 @@ Text of the provision.
 
 ## How the fields are used
 
+- **Country:** the legal system the source belongs to. A file whose
+  `country` differs from its folder is skipped with a warning. Verification
+  keys on `id` and the body text, never on the path, so moving a file
+  between folders does not reset a lawyer's decision.
 - **Jurisdiction:** central law always applies; state law only when the
   user's state matches; local law only when the city also matches. State
   and local law is ranked above general law when it applies.

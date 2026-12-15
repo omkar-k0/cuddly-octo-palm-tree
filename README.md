@@ -107,20 +107,21 @@ Postgres, set the admin variables). `next.config.ts` bundles `prompts/` and
 
 ```
 question → PII scrub → classifier (claude-haiku-5-5): domain, criminal, deadline, date, place, search terms
-         → retrieve from sources/<domain>/, only law that applies to that date and place
+         → retrieve from sources/<country>/<domain>/, only law that applies to that date and place
          → answerer (claude-opus-5-5, JSON only) → confidence gate → answer
 ```
 
 | Step | File |
 |---|---|
 | Domain taxonomy (edit here) | `src/config/domains.ts` |
+| Countries (IN, DE) | `src/config/countries.ts` |
 | Models, effort | `src/config/models.ts` |
 | Thresholds (confidence 0.6, deadline < 7 days) | `src/config/gating.ts` |
 | PII scrubber | `src/lib/privacy/scrub.ts` |
 | Retrieval interface and BM25 file retriever | `src/lib/retrieval/` |
 | Classifier, answerer, gate, orchestration | `src/lib/pipeline/` |
-| Prompts (shared + one per domain) | `prompts/` |
-| Source documents | `sources/`, see [sources/README.md](sources/README.md) |
+| Prompts (shared, plus one per domain and country) | `prompts/`, `prompts/in/domains/` |
+| Source documents (one folder per country) | `sources/in/`, see [sources/README.md](sources/README.md) |
 | Scraper (India Code) | `scripts/scrape/` (manifest of Acts and sections) |
 | Date and place logic | `src/lib/pipeline/context.ts`, `src/config/jurisdictions.ts` |
 | API | `src/app/api/answer/route.ts` |

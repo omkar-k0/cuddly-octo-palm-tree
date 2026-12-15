@@ -5,7 +5,7 @@ import { LocalFileRetriever } from "@/lib/retrieval/local";
 import type { SourceMeta } from "@/lib/retrieval/types";
 
 const meta = (over: Partial<SourceMeta>): SourceMeta => ({
-  id: "x", type: "statute", title: "t", act: "A", verified: false, keywords: [],
+  id: "x", country: "IN", type: "statute", title: "t", act: "A", verified: false, keywords: [],
   jurisdiction: "central", provenance: "manual", ...over,
 });
 

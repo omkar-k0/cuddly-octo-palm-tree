@@ -1,8 +1,13 @@
+import { countryDir, type Country } from "./countries";
+
 /**
  * The domain taxonomy. This is the one place to change practice areas.
  *
- * - id:        stable key used by the classifier, sources/<id>/ and prompts/domains/<id>.md
- * - status:    "live" when sources/<id>/ holds documents you have checked;
+ * - id:        stable key used by the classifier, sources/<country>/<id>/ and
+ *              prompts/<country>/domains/<id>.md
+ * - countries: the countries this area has content for. Folders resolve per
+ *              country through sourcesDir() and promptFile() below
+ * - status:    "live" when sources/in/<id>/ holds documents you have checked;
  *              "sources-pending" shows a label on the card and answers will
  *              mostly come back "unverifiable" until sources are added
  * - keywords:  used by the mock classifier and as hints for the live one
@@ -28,8 +33,7 @@ export const domains = [
       "insolvency", "ibc", "nclt", "winding", "roc", "mca", "agm", "esop", "founder",
       "cheque", "bounced", "client", "supplier", "penalty", "invoices", "majority",
     ],
-    promptFile: "prompts/domains/corporate.md",
-    sourcesDir: "sources/corporate",
+    countries: ["IN"],
     stateSensitive: false,
     status: "live",
   },
@@ -54,8 +58,7 @@ export const domains = [
       "bond", "probation", "overtime", "maternity", "competitor", "offer letter",
       "non-compete", "deducted", "f&f", "laid off", "pregnancy", "contract ended",
     ],
-    promptFile: "prompts/domains/employment.md",
-    sourcesDir: "sources/employment",
+    countries: ["IN"],
     stateSensitive: false,
     status: "live",
   },
@@ -78,8 +81,7 @@ export const domains = [
       "registration", "stamp", "sale", "deed", "society", "mutation", "shop", "vacate",
       "locks", "rented",
     ],
-    promptFile: "prompts/domains/real-estate.md",
-    sourcesDir: "sources/real-estate",
+    countries: ["IN"],
     stateSensitive: true,
     status: "live",
   },
@@ -102,8 +104,7 @@ export const domains = [
       "content", "infringement", "license", "licence", "saas", "domain", "code", "hacked",
       "instagram", "account", "freelance", "registered trademark", "products",
     ],
-    promptFile: "prompts/domains/technology-ip.md",
-    sourcesDir: "sources/technology-ip",
+    countries: ["IN"],
     stateSensitive: false,
     status: "live",
   },
@@ -113,6 +114,16 @@ export type Domain = (typeof domains)[number];
 export type DomainId = Domain["id"];
 export const OUT_OF_SCOPE = "out_of_scope" as const;
 export type Route = DomainId | typeof OUT_OF_SCOPE;
+
+/** Folder holding an area's sources for one country, relative to the repo root. */
+export function sourcesDir(id: DomainId, country: Country): string {
+  return `sources/${countryDir(country)}/${id}`;
+}
+
+/** An area's own prompt file for one country, relative to the repo root. */
+export function promptFile(id: DomainId, country: Country): string {
+  return `prompts/${countryDir(country)}/domains/${id}.md`;
+}
 
 export const domainIds = domains.map((d) => d.id) as [DomainId, ...DomainId[]];
 

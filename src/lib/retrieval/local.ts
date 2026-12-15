@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
-import { domains, type DomainId } from "@/config/domains";
+import { domains, sourcesDir, type DomainId } from "@/config/domains";
 import { REVIEWER_ATTRIBUTION } from "@/config/reviewers";
 import { contentHash, effectiveStatus, type VerificationEvent } from "@/lib/admin/store";
 import { reviewerLabelForUser } from "@/lib/onboarding/attribution";
@@ -16,7 +16,7 @@ import {
 } from "./types";
 
 /**
- * Reads Markdown files from sources/<domain>/ (front-matter + body) and
+ * Reads Markdown files from sources/<country>/<domain>/ (front-matter + body) and
  * ranks them with BM25. Files starting with "_" (templates) and README.md
  * are skipped. Invalid files are skipped with a warning that names the file,
  * never any user text.
@@ -97,26 +97,33 @@ export class LocalFileRetriever implements Retriever {
 export async function loadDomainDocuments(root: string, domain: DomainId): Promise<SourceDocument[]> {
   const cfg = domains.find((d) => d.id === domain);
   if (!cfg) return [];
-  const dir = path.join(root, cfg.sourcesDir);
-  let files: string[];
-  try {
-    files = await fs.readdir(dir);
-  } catch {
-    return [];
-  }
   const docs: SourceDocument[] = [];
-  for (const file of files.sort()) {
-    if (!file.endsWith(".md") || file.startsWith("_") || file.toLowerCase() === "readme.md") continue;
-    const rel = path.join(cfg.sourcesDir, file);
-    const raw = await fs.readFile(path.join(root, rel), "utf8");
-    const parsed = matter(raw);
-    const meta = sourceMetaSchema.safeParse(parsed.data);
-    if (!meta.success) {
-      console.warn(`[sources] skipping ${rel}: ${meta.error.issues.map((i) => i.message).join("; ")}`);
+  for (const country of cfg.countries) {
+    const dirRel = sourcesDir(domain, country);
+    let files: string[];
+    try {
+      files = await fs.readdir(path.join(root, dirRel));
+    } catch {
       continue;
     }
-    const body = parsed.content.trim();
-    docs.push({ meta: meta.data, domain, body, path: rel, hash: contentHash(body) });
+    for (const file of files.sort()) {
+      if (!file.endsWith(".md") || file.startsWith("_") || file.toLowerCase() === "readme.md") continue;
+      const rel = path.join(dirRel, file);
+      const raw = await fs.readFile(path.join(root, rel), "utf8");
+      const parsed = matter(raw);
+      const meta = sourceMetaSchema.safeParse(parsed.data);
+      if (!meta.success) {
+        console.warn(`[sources] skipping ${rel}: ${meta.error.issues.map((i) => i.message).join("; ")}`);
+        continue;
+      }
+      // A source filed under another country's folder would be cited as that country's law.
+      if (meta.data.country !== country) {
+        console.warn(`[sources] skipping ${rel}: country ${meta.data.country} does not match its ${country} folder`);
+        continue;
+      }
+      const body = parsed.content.trim();
+      docs.push({ meta: meta.data, domain, body, path: rel, hash: contentHash(body) });
+    }
   }
   return docs;
 }

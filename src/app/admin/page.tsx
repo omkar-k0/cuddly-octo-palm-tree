@@ -126,6 +126,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
           <thead className="border-b border-foreground/10 font-mono text-[0.68rem] uppercase tracking-[0.1em] text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-normal">Source</th>
+              <th className="px-4 py-3 font-normal">Country</th>
               <th className="px-4 py-3 font-normal">Area</th>
               <th className="px-4 py-3 font-normal">Applies</th>
               <th className="px-4 py-3 font-normal">Status</th>
@@ -135,7 +136,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
           <tbody className="divide-y divide-foreground/10">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
                   Nothing here. {status === "todo" ? "Every source has been reviewed." : "Try another filter."}
                 </td>
               </tr>
@@ -152,6 +153,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
                       <span className="block text-muted-foreground">{m.title}</span>
                     </Link>
                   </td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{m.country}</td>
                   <td className="px-4 py-3 text-muted-foreground">{domains.find((d) => d.id === e.doc.domain)?.title}</td>
                   <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                     {where}

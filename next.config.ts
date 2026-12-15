@@ -10,12 +10,13 @@ const nextConfig: NextConfig = {
     "/**": ["./node_modules/@electric-sql/pglite/**/*", "./.data/**/*"],
   },
   // Prompts and source documents are read from disk at request time, so the
-  // API route's serverless bundle on Vercel must include them.
+  // API route's serverless bundle on Vercel must include them. They live in
+  // per-country folders; add a country's folders here when it gets content.
   outputFileTracingIncludes: {
-    "/api/answer": ["./prompts/**/*", "./sources/**/*"],
-    "/admin": ["./sources/**/*"],
-    "/admin/sources/[id]": ["./sources/**/*"],
-    "/api/admin/verify": ["./sources/**/*"],
+    "/api/answer": ["./prompts/*.md", "./prompts/in/**/*", "./sources/in/**/*"],
+    "/admin": ["./sources/in/**/*"],
+    "/admin/sources/[id]": ["./sources/in/**/*"],
+    "/api/admin/verify": ["./sources/in/**/*"],
   },
   turbopack: {
     rules: {

@@ -2,14 +2,15 @@
  * CONTRACT (step 1): account types shared by the data layer, the team
  * dashboard and the onboarding framework. Change only by agreement.
  */
+import type { Country } from "@/config/countries";
+
+export type { Country };
 
 /** owner: you; manages everyone. admin: team member; manages lawyers. lawyer: reviews sources. */
 export type Role = "owner" | "admin" | "lawyer";
 
 /** invited: created, password not yet set. active: can sign in. suspended: cannot sign in. */
 export type UserStatus = "invited" | "active" | "suspended";
-
-export type Country = "IN" | "DE";
 
 export interface User {
   id: string; // uuid
