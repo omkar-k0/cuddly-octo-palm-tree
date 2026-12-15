@@ -24,7 +24,8 @@ export function createPacer(gapMs: number, clock: Clock = realClock): () => Prom
     const now = clock.now();
     const startAt = Math.max(now, nextAt);
     nextAt = startAt + gapMs;
-    if (startAt > now) await clock.sleepUntil(startAt);
+    // A timer can wake a millisecond early, so wait again until the clock reaches the slot.
+    while (clock.now() < startAt) await clock.sleepUntil(startAt);
     return startAt;
   };
 }

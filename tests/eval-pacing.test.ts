@@ -32,6 +32,22 @@ describe("eval pacer", () => {
     expect(at()).toBe(20_000);
   });
 
+  it("holds a start until the clock reaches its slot, even when a wait wakes early", async () => {
+    let t = 0;
+    let wakes = 0;
+    const clock: Clock = {
+      now: () => t,
+      // The first wait wakes one millisecond before the slot, as a real timer can.
+      sleepUntil: async (at) => {
+        t = wakes++ === 0 ? at - 1 : Math.max(t, at);
+      },
+    };
+    const pace = createPacer(15_000, clock);
+    await pace();
+    expect(await pace()).toBe(15_000);
+    expect(clock.now()).toBeGreaterThanOrEqual(15_000);
+  });
+
   it("never waits when the gap is 0", async () => {
     const { clock, at } = fakeClock();
     const pace = createPacer(0, clock);
