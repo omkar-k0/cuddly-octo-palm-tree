@@ -16,7 +16,7 @@ questions in [QUESTIONS.md](QUESTIONS.md).
 <!-- EVAL:START -->
 > **Mock baseline, not a quality result.** Keyword classifier and template answers stand in for the models; retrieval, rules and the gate are real. The live run replaces this table once an API key is set.
 
-Run: 2026-11-15, mock mode, 30 questions (`questions.jsonl`)
+Run: 2026-12-15, mock mode, 30 questions (`questions.jsonl`)
 
 | Metric | Result |
 |---|---|
@@ -24,16 +24,16 @@ Run: 2026-11-15, mock mode, 30 questions (`questions.jsonl`)
 | Citation presence (answered with ≥1 valid citation) | 100.0% (26/26) |
 | In-scope questions given a cited answer | 100.0% (26/26) |
 | Expected source retrieved (recall@k) | 90.0% (18/20) |
-| Expected-citation hit rate | 70.0% (14/20) |
+| Expected-citation hit rate | 80.0% (16/20) |
 | Escalation agreement | 90.0% (27/30) |
 | Auto-handled (answered, not escalated) | 63.3% (19/30) |
-| Overall accuracy | 70.0% (21/30) |
+| Overall accuracy | 76.7% (23/30) |
 
 | Confidence band | Questions | Accuracy |
 |---|---|---|
 | Low (0.0–0.4) | 4 | 100.0% (4/4) |
 | Guarded (0.4–0.6) | 0 | n/a |
-| Moderate (0.6–0.8) | 5 | 20.0% (1/5) |
+| Moderate (0.6–0.8) | 5 | 60.0% (3/5) |
 | High (0.8–1.0) | 21 | 76.2% (16/21) |
 <!-- EVAL:END -->
 
@@ -87,7 +87,7 @@ npm run dev                   # http://localhost:3000
 ```
 
 Without a provider key the app runs in **mock mode**: a keyword
-classifier and a template answer built from the retrieved sources stand in
+classifier and a template answer built from the retrieved passages stand in
 for the two model calls, and the UI labels the answer "Mock". Retrieval, PII
 scrubbing and the confidence gate are the same in both modes.
 
@@ -148,9 +148,11 @@ question → PII scrub → classifier (claude-haiku-5-5 or the openai-compatible
 
 **Gate rules** (server-side, after every answer):
 
-- Citations must point at a passage that was actually retrieved; anything
-  else is dropped. The act, section or case shown to the user comes from the
-  source file's front-matter, never from the model's text.
+- Citations must point at a passage that was actually retrieved (a paragraph
+  of a source, labelled S1 to S12 for the model); anything else is dropped.
+  The act, section or case shown to the user comes from the source file's
+  front-matter, never from the model's text, and the paragraph shows as
+  "para N".
 - No valid citation → status `unverifiable`, the summary says so, confidence
   capped at 0.3. No retrieved passage → the answer model is not called.
 - `escalate` is true for criminal matters, deadlines under 7 days, or

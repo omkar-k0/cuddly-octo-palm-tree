@@ -80,23 +80,40 @@ describe("effective status", () => {
 });
 
 describe("retrieval uses lawyers' decisions", () => {
-  it("drops rejected sources and marks verified ones", async () => {
+  it("drops rejected sources and marks every passage of a verified source verified", async () => {
     const { db, run } = await freshDb();
     const store = postgresStore(run);
     setStore(store);
     const base = new LocalFileRetriever(process.cwd(), 1.5);
-    const q = { text: "I resigned in January 2026 after six years. Is gratuity payable?", domain: "employment" as const, k: 5 };
+    const q = { text: "I resigned in January 2026 after six years. Is gratuity payable?", domain: "employment" as const, k: 12 };
     const before = await base.search(q);
-    const [first, second] = before;
+    const first = before[0];
+    const second = before.find((h) => h.doc.meta.id !== first.doc.meta.id)!;
     expect(first.doc.meta.verified).toBe(false);
 
+    // Lawyers review whole sources: the decision carries the hash of the whole body, not of a passage.
     await store.record({ source_id: first.doc.meta.id, status: "rejected", note: "", reviewer: "l", reviewer_user_id: null, content_hash: first.doc.hash });
     await store.record({ source_id: second.doc.meta.id, status: "verified", note: "", reviewer: "l", reviewer_user_id: null, content_hash: contentHash(second.doc.body) });
 
     const withOverlay = new LocalFileRetriever(process.cwd(), 1.5, verificationOverlay);
     const after = await withOverlay.search(q);
     expect(after.map((p) => p.doc.meta.id)).not.toContain(first.doc.meta.id);
-    expect(after.find((p) => p.doc.meta.id === second.doc.meta.id)?.doc.meta.verified).toBe(true);
+    const ofSecond = after.filter((p) => p.doc.meta.id === second.doc.meta.id);
+    expect(ofSecond.length).toBeGreaterThan(0);
+    expect(ofSecond.every((p) => p.doc.meta.verified)).toBe(true);
+    expect(after.filter((p) => p.doc.meta.id !== second.doc.meta.id).some((p) => p.doc.meta.verified)).toBe(false);
+    await db.close();
+  });
+
+  it("does not count a verification of other text as verified", async () => {
+    const { db, run } = await freshDb();
+    const store = postgresStore(run);
+    setStore(store);
+    const q = { text: "I resigned in January 2026 after six years. Is gratuity payable?", domain: "employment" as const, k: 12 };
+    const [top] = await new LocalFileRetriever(process.cwd(), 1.5).search(q);
+    await store.record({ source_id: top.doc.meta.id, status: "verified", note: "", reviewer: "l", reviewer_user_id: null, content_hash: "hash-of-an-older-text" });
+    const after = await new LocalFileRetriever(process.cwd(), 1.5, verificationOverlay).search(q);
+    expect(after.filter((p) => p.doc.meta.id === top.doc.meta.id).every((p) => !p.doc.meta.verified)).toBe(true);
     await db.close();
   });
 });

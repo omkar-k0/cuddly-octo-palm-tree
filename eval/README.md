@@ -46,10 +46,11 @@ A live run's table names the model(s) it ran on.
   least one valid citation (the gate should make this 100%); plus, of
   in-scope questions, the share that got a cited answer at all.
 - **Expected source retrieved (recall@k)**: of questions with
-  `expected_citations`, the share where an expected source was among the
-  retrieved passages. Separates retrieval misses from answer misses.
+  `expected_citations`, the share where an expected source was retrieved,
+  that is, any passage of it was among the retrieved passages (k is 12
+  passages). Separates retrieval misses from answer misses.
 - **Expected-citation hit rate**: of questions with `expected_citations`, the
-  share where at least one expected source was cited.
+  share where at least one expected source was cited, by any of its passages.
 - **Escalation agreement**: `escalate` equals `expected_escalate`.
 - **Auto-handled**: answered with citations and not escalated.
 - **Accuracy per confidence band**: an item is *correct* when the domain

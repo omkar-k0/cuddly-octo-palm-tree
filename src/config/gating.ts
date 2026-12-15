@@ -7,7 +7,7 @@ export const gating = {
   /** Confidence ceiling for answers with no valid citation. */
   unverifiableConfidenceCap: 0.3,
   /** Passages sent to the answerer. */
-  topK: 5,
+  topK: 12,
   /** Minimum BM25 score for a passage to count as retrieved. */
   minRetrievalScore: 1.5,
   /** Input length limits (characters). */

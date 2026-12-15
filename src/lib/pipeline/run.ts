@@ -2,7 +2,7 @@ import { getDomain, OUT_OF_SCOPE, type DomainId } from "@/config/domains";
 import { gating } from "@/config/gating";
 import { site } from "@/config/site";
 import { scrubPII } from "@/lib/privacy/scrub";
-import { getRetriever, type Passage, type Retriever } from "@/lib/retrieval";
+import { getRetriever, type RetrievedPassage, type Retriever } from "@/lib/retrieval";
 import { draftLive, draftMock } from "./answer";
 import { classifyLive, classifyMock } from "./classify";
 import { mergeContext, type QueryContext } from "./context";
@@ -25,7 +25,10 @@ export interface RunResult {
   /** For the eval only. Never logged, never sent to the client. */
   trace: {
     classification: Classification;
+    /** Ids of the retrieved sources, best first, each once. */
     retrieved: string[];
+    /** Ids of the retrieved passages (`<source-id>#pN`), best first. */
+    retrieved_passages: string[];
     /** Act/section/case of each retrieved passage, for retrieval-recall scoring. */
     retrieved_refs: { act?: string; section?: string; case?: string }[];
     /** Provider and model ids behind a live run; null in mock mode. */
@@ -47,7 +50,7 @@ export function todayInIndia(d = new Date()): string {
  * - event_date: unknown, and the retrieved law changes over time (e.g. old Acts vs Labour Codes)
  * - state: unknown, and the area often turns on state law (e.g. tenancy)
  */
-export function missingContext(ctx: QueryContext, domain: DomainId, passages: Passage[]): MissingContext[] {
+export function missingContext(ctx: QueryContext, domain: DomainId, passages: RetrievedPassage[]): MissingContext[] {
   const out: MissingContext[] = [];
   if (!ctx.event_date && passages.some((p) => p.doc.meta.effective_from || p.doc.meta.effective_until)) {
     out.push("event_date");
@@ -107,14 +110,15 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (classification.route === OUT_OF_SCOPE) {
     return {
       response: declined(null, "out_of_scope", OUT_OF_SCOPE_SUMMARY, preReasons()),
-      trace: { classification, retrieved: [], retrieved_refs: [], models: used },
+      trace: { classification, retrieved: [], retrieved_passages: [], retrieved_refs: [], models: used },
     };
   }
 
   const domain = classification.route;
   const searchText = [text, ...classification.search_terms].join(" ");
   const passages = await retriever.search({ text: searchText, domain, k: gating.topK, context });
-  const retrieved = passages.map((p) => p.doc.meta.id);
+  const retrieved = [...new Set(passages.map((p) => p.doc.meta.id))];
+  const retrieved_passages = passages.map((p) => p.passage.id);
   const retrieved_refs = passages.map((p) => ({ act: p.doc.meta.act, section: p.doc.meta.section, case: p.doc.meta.case }));
   const missing = missingContext(context, domain, passages);
 
@@ -122,7 +126,7 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (passages.length === 0) {
     return {
       response: declined(domain, "unverifiable", UNVERIFIABLE_SUMMARY, [...preReasons(), "low_confidence"], missing),
-      trace: { classification, retrieved, retrieved_refs, models: used },
+      trace: { classification, retrieved, retrieved_passages, retrieved_refs, models: used },
     };
   }
 
@@ -134,7 +138,7 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
   if (result.kind === "declined") {
     return {
       response: declined(domain, "unverifiable", UNVERIFIABLE_SUMMARY, [...preReasons(), "model_declined", "low_confidence"], missing),
-      trace: { classification, retrieved, retrieved_refs, models: used },
+      trace: { classification, retrieved, retrieved_passages, retrieved_refs, models: used },
     };
   }
 
@@ -159,6 +163,6 @@ export async function answerQuery(rawQuery: string, opts: RunOptions = {}): Prom
       follow_ups: g.follow_ups,
       missing_context: missing,
     },
-    trace: { classification, retrieved, retrieved_refs, models: used },
+    trace: { classification, retrieved, retrieved_passages, retrieved_refs, models: used },
   };
 }

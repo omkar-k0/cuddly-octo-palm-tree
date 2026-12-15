@@ -14,6 +14,10 @@ export interface Citation {
   /** 1-based number shown in the text as [n]. */
   n: number;
   source_id: string;
+  /** `<source-id>#pN`: the paragraph that was cited. */
+  passage_id: string;
+  /** N of the passage id, shown as "para N". */
+  para: number;
   type: "statute" | "rule" | "judgment" | "notification";
   title: string;
   act: string | null;

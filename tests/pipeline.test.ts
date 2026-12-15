@@ -36,6 +36,20 @@ describe("answerQuery (mock mode)", () => {
     expect(response.mode).toBe("mock");
   });
 
+  it("cites paragraphs of the library: ids of retrieved passages, with act, section and para", async () => {
+    const { response, trace } = await run("I used a few pages of a published book for my own private research. Is that copyright infringement or fair dealing?");
+    expect(response.status).toBe("answered");
+    expect(trace.retrieved_passages.length).toBeLessThanOrEqual(12);
+    expect(trace.retrieved_passages).toContain("ic-copyright-1957-s52#p3");
+    expect(response.citations.length).toBeGreaterThan(0);
+    for (const c of response.citations) {
+      expect(c.passage_id).toMatch(new RegExp(`^${c.source_id}#p${c.para}$`));
+      expect(trace.retrieved_passages).toContain(c.passage_id);
+      expect(c.act).toBeTruthy();
+      expect(c.section).toBeTruthy();
+    }
+  });
+
   it("scrubs PII and reports it", async () => {
     const { response } = await run("My name is Ravi Shah, phone 9876543210. My employer has not paid my salary.");
     expect(response.redactions.map((r) => r.type).sort()).toEqual(["name", "phone"]);

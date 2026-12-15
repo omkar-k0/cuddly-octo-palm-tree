@@ -261,7 +261,10 @@ export function AnswerView({
                       {c.n}
                     </span>
                     <div className="min-w-0 space-y-1">
-                      <p className="font-medium leading-snug">{citationHeading(c)}</p>
+                      <p className="font-medium leading-snug">
+                        {citationHeading(c)}
+                        <span className="font-normal text-muted-foreground"> · para {c.para}</span>
+                      </p>
                       {c.pinpoint && <p className="text-xs text-muted-foreground">at {c.pinpoint}</p>}
                       <p className="text-muted-foreground">{c.title}</p>
                       {citationScope(c) && <p className="font-mono text-[0.68rem] text-muted-foreground">{citationScope(c)}</p>}

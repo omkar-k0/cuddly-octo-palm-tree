@@ -61,5 +61,13 @@ Text of the provision.
   force for that period is retrieved (e.g. Gratuity Act for 2025, Code on
   Social Security for 2026). When we do not, both are retrieved and the
   answer explains both and asks for the date.
+- **Passages:** at load time the body is split at every blank line into
+  passages with ids `<source-id>#pN` (N from 1), which retrieval ranks and
+  citations point at ("para N"). Put each sub-section and clause in its own
+  paragraph and start it with its marker, such as `(2)`, `(b)` or `(ii)`: the
+  marker lets the loader attach the lead-in (the opening lines of the
+  sub-section and clause above) to every paragraph. Adding or removing a
+  blank line renumbers the passages after it. Verification is still for the
+  whole source.
 - **verified:** unverified sources are shown, labelled "pending
   verification", until a lawyer checks them.
