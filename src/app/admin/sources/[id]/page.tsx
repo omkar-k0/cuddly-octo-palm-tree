@@ -73,6 +73,7 @@ async function SourceDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-2 text-lg text-muted-foreground">{m.title}</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <StatusBadge status={entry.status} />
+            <span className="rounded-full border border-foreground/15 px-2.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">{m.country}</span>
             <span className="rounded-full border border-foreground/15 px-2.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">{where}</span>
             <span className="rounded-full border border-foreground/15 px-2.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">{when}</span>
             <span className="rounded-full border border-foreground/15 px-2.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">

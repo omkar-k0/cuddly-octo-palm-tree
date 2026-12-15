@@ -71,10 +71,10 @@ const passage = (id: string, verified: boolean, reviewed_by?: string | null): Pa
   score: 5,
   doc: {
     domain: "employment",
-    path: `sources/employment/${id}.md`,
+    path: `sources/in/employment/${id}.md`,
     body: "text",
     hash: "h",
-    meta: { id, type: "statute", title: id, act: "Some Act", section: "Section 4", verified, keywords: [], jurisdiction: "central", provenance: "manual", reviewed_by },
+    meta: { id, country: "IN", type: "statute", title: id, act: "Some Act", section: "Section 4", verified, keywords: [], jurisdiction: "central", provenance: "manual", reviewed_by },
   },
 });
 

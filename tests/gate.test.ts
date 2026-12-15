@@ -7,10 +7,10 @@ const passage = (id: string, verified = false): Passage => ({
   score: 5,
   doc: {
     domain: "employment",
-    path: `sources/employment/${id}.md`,
+    path: `sources/in/employment/${id}.md`,
     body: "text",
     hash: "h",
-    meta: { id, type: "statute", title: id, act: "Some Act, 1972", section: "Section 4", verified, keywords: [], jurisdiction: "central", provenance: "manual" },
+    meta: { id, country: "IN", type: "statute", title: id, act: "Some Act, 1972", section: "Section 4", verified, keywords: [], jurisdiction: "central", provenance: "manual" },
   },
 });
 

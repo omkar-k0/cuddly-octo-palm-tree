@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countries } from "@/config/countries";
 import type { DomainId } from "@/config/domains";
 import type { QueryContext } from "@/lib/pipeline/context";
 
@@ -15,6 +16,8 @@ const isoDate = z.preprocess(
 export const sourceMetaSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "lowercase id, a-z 0-9 and dashes"),
+    /** The legal system the source belongs to. Must match its sources/<country>/ folder. */
+    country: z.enum(countries),
     type: z.enum(["statute", "rule", "judgment", "notification"]),
     title: z.string(),
     act: z.string().optional(),
