@@ -52,11 +52,9 @@ function unfence(text: string): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Runs one attempt under a deadline of our own. AbortSignal.timeout is not used
- * alone: its timer does not keep the process awake, and a call on a socket the
- * gateway never answers could then wait long past its deadline (a question
- * stalled for well over an hour in a live eval run). The race settles the
- * attempt at the deadline even when the request itself does not.
+ * Runs one attempt under a deadline of our own. The attempt settles at the
+ * deadline even if the request misses it or ignores its abort signal; the
+ * signal still aborts the request when the deadline passes.
  */
 async function within<T>(ms: number, attempt: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
