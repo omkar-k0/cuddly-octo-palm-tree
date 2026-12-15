@@ -43,7 +43,13 @@ export function driverFromRunner(run: SqlRunner): Driver {
   };
 }
 
-async function postgresDriver(url: string): Promise<Driver> {
+/** A driver plus the way to release its connection or in-process database. */
+interface Opened {
+  driver: Driver;
+  close(): Promise<void>;
+}
+
+async function postgresDriver(url: string): Promise<Opened> {
   const { default: postgres } = await import("postgres");
   const sql = postgres(url, { max: 3, idle_timeout: 20, prepare: false });
   type Unsafe = (text: string, params?: never[]) => Promise<unknown>;
@@ -52,14 +58,17 @@ async function postgresDriver(url: string): Promise<Driver> {
     async (text, params) =>
       (await s.unsafe(text, (params ?? []) as never[])) as Record<string, unknown>[];
   return {
-    run: wrap(sql as unknown as { unsafe: Unsafe }),
-    async transaction(fn) {
-      return (await sql.begin((tx) => fn(wrap(tx as unknown as { unsafe: Unsafe })))) as never;
+    driver: {
+      run: wrap(sql as unknown as { unsafe: Unsafe }),
+      async transaction(fn) {
+        return (await sql.begin((tx) => fn(wrap(tx as unknown as { unsafe: Unsafe })))) as never;
+      },
     },
+    close: () => sql.end(),
   };
 }
 
-async function pgliteDriver(): Promise<Driver> {
+async function pgliteDriver(): Promise<Opened> {
   const path = await import("node:path");
   const fs = await import("node:fs/promises");
   const dir = path.join(process.cwd(), ".data", "pglite");
@@ -73,22 +82,25 @@ async function pgliteDriver(): Promise<Driver> {
     async (text, params) =>
       (await q.query(text, params)).rows as Record<string, unknown>[];
   return {
-    run: wrap(db),
-    transaction: (fn) => db.transaction((tx) => fn(wrap(tx))),
+    driver: {
+      run: wrap(db),
+      transaction: (fn) => db.transaction((tx) => fn(wrap(tx))),
+    },
+    close: () => db.close(),
   };
 }
 
 // The local PGlite instance must survive dev-server module reloads: two
 // instances on one data directory would corrupt it.
-const g = globalThis as { __demFragenDb?: Promise<Driver | null> };
+const g = globalThis as { __demFragenDb?: Promise<Opened | null> };
 let testDriver: Driver | null = null;
 let testReady: Promise<Driver> | undefined;
 
-async function open(): Promise<Driver | null> {
+async function open(): Promise<Opened | null> {
   const url = process.env.DATABASE_URL;
-  const driver = url ? await postgresDriver(url) : !process.env.VERCEL ? await pgliteDriver() : null;
-  if (driver) await runMigrations(driver);
-  return driver;
+  const opened = url ? await postgresDriver(url) : !process.env.VERCEL ? await pgliteDriver() : null;
+  if (opened) await runMigrations(opened.driver);
+  return opened;
 }
 
 /** The migrated database, or null when none is configured. Throws if it cannot be reached. */
@@ -110,7 +122,22 @@ export async function getDriver(): Promise<Driver | null> {
       if (g.__demFragenDb === p) g.__demFragenDb = undefined;
     });
   }
-  return g.__demFragenDb;
+  return (await g.__demFragenDb)?.driver ?? null;
+}
+
+/**
+ * Close the database getDriver opened. Command-line scripts must call this
+ * before they end: an unclosed Postgres pool keeps the process alive until its
+ * idle timeout, and a local PGlite database left without a clean shutdown makes
+ * the next process that opens it stay alive after its work is done.
+ * The next getDriver call opens it again.
+ */
+export async function closeDb(): Promise<void> {
+  const p = g.__demFragenDb;
+  if (!p) return;
+  g.__demFragenDb = undefined;
+  const opened = await p.catch(() => null);
+  await opened?.close();
 }
 
 export async function getDb(): Promise<SqlRunner | null> {

@@ -7,6 +7,7 @@ import path from "node:path";
 import { z } from "zod";
 import { domainIds, OUT_OF_SCOPE } from "../src/config/domains";
 import { confidenceBands } from "../src/config/gating";
+import { closeDb } from "../src/lib/db";
 import { liveModels, liveProvider, llmMode, providerKeyName } from "../src/lib/pipeline/llm";
 import { answerQuery } from "../src/lib/pipeline/run";
 import type { AnswerResponse } from "../src/lib/pipeline/types";
@@ -156,7 +157,8 @@ async function main() {
   if (flag("write-readme")) {
     if (mode !== "live" && !flag("allow-mock")) {
       console.error("Refusing to write mock results into README. Run with --mode live, or add --allow-mock for a labelled baseline.");
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     const readme = await fs.readFile("README.md", "utf8");
     const start = "<!-- EVAL:START -->";
@@ -212,7 +214,10 @@ export function report(rows: Row[], mode: string, file: string, modelNote = ""):
   return lines.join("\n");
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+// Retrieval opens the verification database; it must be closed for the process to end (see closeDb).
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);
