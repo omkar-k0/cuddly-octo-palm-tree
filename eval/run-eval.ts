@@ -105,8 +105,7 @@ async function main() {
       while (next < items.length) {
         const i = next++;
         const item = items[i];
-        await pace();
-        const started_at = new Date().toISOString();
+        const started_at = new Date(await pace()).toISOString();
         try {
           const { response, trace } = await answerQuery(item.question, { mode });
           const routing_ok = trace.classification.route === item.expected_domain;
