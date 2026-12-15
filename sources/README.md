@@ -17,6 +17,16 @@ provision or judgment: `sources/in/employment/ida-1947-s25f.md`.
   Maternity Benefit Act). India Code no longer hosts their text since they
   were repealed, so these are paraphrases until official text is added.
 
+- **Acts India Code serves only as a PDF** (the Karnataka Rent Act, 1999)
+  have no sections for the scraper to fetch. When an Act has none, the
+  scraper reads the Act's English PDF through its text layer
+  (`scripts/scrape/pdf.ts`), splits it at the printed section headings, and
+  writes the sections the manifest picks like any other `ic-*` file, with the
+  PDF's page in `note`. There is no OCR. A page with no text layer, or too
+  little text, is listed in `.cache/scrape-report.md`, and no section that
+  touches it is written; a person types those sections in by hand
+  (`provenance: manual`) or runs OCR outside the scraper.
+
 Scraping official sources is allowed. Keep it polite (rate limit, cache) and
 prefer official government sites.
 

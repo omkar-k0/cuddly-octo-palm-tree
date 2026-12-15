@@ -65,7 +65,8 @@ export const manifest: ManifestEntry[] = [
   // ── 03 Real Estate: state rent laws ────────────────────────────────────
   { domain: "real-estate", act: "The Maharashtra Rent Control Act, 1999", state: "Maharashtra", titleMatch: /evict|recovery of possession|deposit|premium|essential (supply|service)|agreement/i, keywords: ["tenant", "landlord", "rent", "eviction", "maharashtra", "mumbai", "pune"] },
   { domain: "real-estate", act: "The Delhi Rent Control Act, 1958", state: "Delhi", lookupAs: "CENTRAL", titleMatch: /evict|recovery of possession|deposit|premium|essential supply|cutting off/i, keywords: ["tenant", "landlord", "rent", "eviction", "delhi"] },
-  // Karnataka Rent Act, 1999: India Code has the PDF but no section text yet. Add by hand.
+  // India Code has only a PDF of the Karnataka Rent Act, 1999: the scraper reads its text layer (scripts/scrape/pdf.ts).
+  { domain: "real-estate", act: "The Karnataka Rent Act, 1999", state: "Karnataka", titleMatch: /evict|recover(y)?( of)? (immediate )?possession|deposit|premium|essential supply|unlawful charges|receipt|revision of rent|agreement|good repair|sub-letting/i, keywords: ["tenant", "landlord", "rent", "eviction", "karnataka", "bangalore", "bengaluru", "mysuru"] },
 
   // ── 04 Technology & IP ─────────────────────────────────────────────────
   { domain: "technology-ip", act: "The Trade Marks Act, 1999", sections: ["27", "28", "29", "134", "135"], keywords: ["trademark", "brand", "passing off", "infringement", "logo", "registered"] },
