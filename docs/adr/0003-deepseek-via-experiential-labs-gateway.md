@@ -1,0 +1,3 @@
+# Use DeepSeek V4.1 Flash through the Experiential Labs gateway, with Anthropic kept and mock as the default
+
+Live answers use `deepseek-v4.1-flash-1017` for both the classifier and the answerer, reached through the Experiential Labs OpenAI-compatible gateway at `https://api.experientiallabs.ai/v1`. A provider setting selects it, Anthropic stays available as an option, and **mock mode** is the default whenever no key is set. Standard DeepSeek was chosen over the uncensored variant first named. The live site stays on **mock mode** until the gateway plan is Pro with zero data retention and the privacy notice names the **provider**.
