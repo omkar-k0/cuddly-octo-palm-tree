@@ -63,8 +63,12 @@
     deadline is fewer than 7 days away (exactly 7 does not escalate).
 11. **Languages.** One eval question is in Hinglish. Full Hindi support needs
     a decision.
-12. **Rate limiting.** Still none. Vercel firewall rules, or per-IP limits
-    (which the privacy notice would then need to mention)?
+12. **Rate limiting.** Built: per-IP limits on `/api/answer` and the admin
+    login, kept in Upstash Redis (ROADMAP decision 2). The privacy notice now
+    names short-lived IP processing and Upstash. Still open: whether 10
+    questions per 10 minutes and 20 sign-in attempts per 15 minutes are the
+    right numbers, and the add-Upstash step in `DEPLOY.md`, which the owner
+    has to do before a live key is set.
 13. **Insights articles.** Cards are still "Coming soon". Who writes them?
 
 ### Privacy (DPDP)
@@ -91,9 +95,10 @@
     lawyer review.
 21. **Bar Council of India rule.** Confirm the rule reference in
     `src/config/reviewers.ts`.
-22. **Rate limits are per server instance.** The sign-in and application
-    limits are in memory on each instance. A shared store such as Upstash is
-    planned in the roadmap's launch-safety milestone.
+22. **Some rate limits are still per server instance.** `/api/answer` and the
+    admin login use Upstash when it is configured. The per-email sign-in
+    throttle and the lawyer application form limit are still in memory on each
+    instance.
 23. **Two-factor login.** Two-factor login for team admins is future scope.
 
 ### Brand

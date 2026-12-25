@@ -6,6 +6,7 @@ import { gating } from "@/config/gating";
 import { states } from "@/config/jurisdictions";
 import { ModelFailure } from "@/lib/pipeline/openai-compatible";
 import { answerQuery } from "@/lib/pipeline/run";
+import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -26,10 +27,15 @@ const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 /**
  * POST /api/answer  { query, hint? }  →  AnswerResponse
  *
+ * Per-IP rate limited before the body is read, so junk requests count too.
+ *
  * Privacy: the query and the answer are never logged or stored. Errors are
  * logged by type and status only.
  */
 export async function POST(request: Request) {
+  const limited = await rateLimitResponse("answer", request, NO_STORE);
+  if (limited) return limited;
+
   let body: z.infer<typeof Body>;
   try {
     body = Body.parse(await request.json());

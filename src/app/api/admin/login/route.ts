@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { accountsAvailable, SESSION_COOKIE, SESSION_TTL_SECONDS, signIn } from "@/lib/accounts";
 import { sameOrigin, sessionCookie } from "@/lib/admin/auth";
+import { clientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const Body = z.object({ email: z.string().max(200), password: z.string().max(500) });
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -10,13 +11,14 @@ const UNAVAILABLE = "Sign-in is unavailable: no accounts database is configured 
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return fail(403, "Bad origin.");
+  const limited = await rateLimitResponse("login", request, NO_STORE);
+  if (limited) return limited;
   if (!(await accountsAvailable())) return fail(503, UNAVAILABLE);
 
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(400, "Enter your email and password.");
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const result = await signIn(parsed.data.email, parsed.data.password, { ip });
+  const result = await signIn(parsed.data.email, parsed.data.password, { ip: clientIp(request) });
   if (!result.ok) {
     switch (result.error) {
       case "throttled":

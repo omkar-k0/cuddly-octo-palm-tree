@@ -53,7 +53,10 @@ The site is public. Before telling anyone about it:
    friendly message. Option A: Upstash Redis from the Vercel Marketplace
    (code-level, precise). Option B: Vercel Firewall rate-limit rules (no
    code, coarser). **[decide]** Either way the privacy notice must mention
-   short-lived IP processing.
+   short-lived IP processing. Decision 2 chose Upstash. Added: 10 answers per
+   IP per 10 minutes and 20 sign-in attempts per IP per 15 minutes
+   (`src/lib/rate-limit`), the privacy notice names the processing, and
+   without Upstash the same limits count in memory per instance.
 2. **Cost guard** for the Claude API: a daily spend ceiling and a circuit
    breaker that falls back to "we're busy, try later" instead of a surprise
    bill.
@@ -62,6 +65,10 @@ The site is public. Before telling anyone about it:
 4. **Uptime check** on `/` and `/api/answer` (a scheduled ping with an
    alert).
 5. **Security headers**: a Content-Security-Policy and a review of the rest.
+   Added: a Content-Security-Policy on every response (`src/config/csp.ts`),
+   limited to the site's own origin, with `'unsafe-inline'` for scripts and
+   styles because nonces would turn off prerendering. The review of the other
+   headers is still open.
 6. **Accessibility pass** (keyboard, screen reader, contrast) on the home,
    ask and admin pages.
 7. **Legal pages finished**: placeholders filled, then reviewed by an
