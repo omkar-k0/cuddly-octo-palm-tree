@@ -158,10 +158,10 @@ question → PII scrub → classifier (claude-haiku-5-5 or the openai-compatible
 
 **Which law applies.** Sources carry jurisdiction (central, state, local)
 and effective dates. Events before 21 Nov 2025 get the old labour Acts;
-later ones get the Labour Codes. State tenancy law (Delhi, Maharashtra so
-far) applies only in that state. If the date or state is unknown and would
-change the answer, the response says so in `missing_context` and the page
-asks for it.
+later ones get the Labour Codes. State tenancy law (Delhi, Maharashtra,
+Karnataka so far) applies only in that state. If the date or state is
+unknown and would change the answer, the response says so in
+`missing_context` and the page asks for it.
 
 Answer JSON: `status, domain, summary, steps, citations[{act, section, case,
 jurisdiction, state, effective_from, effective_until, …, verified}],
@@ -188,4 +188,4 @@ remembered in localStorage only. Drafts of `/privacy` (DPDP Act),
 ## Not in V0
 
 Lawyer directory, referrals, ratings, prices, payments, fine-tuning, accounts,
-knowledge graph, scraping. `/find-an-advocate` is a static placeholder.
+knowledge graph. `/find-an-advocate` is a static placeholder.

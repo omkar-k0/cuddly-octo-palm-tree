@@ -8,7 +8,7 @@ the end.
 | Version | Theme | Scope |
 |---|---|---|
 | **V1** | Deeper India, ready for the public | Case law, more states and city rules, dashboard upgrades, insights articles, launch safety |
-| V2 | Not yet scoped | Candidates left over: live answers and the real eval (needs an Experiential Labs key), Hindi and regional languages, find an advocate |
+| V2 | Not yet scoped | Candidates left over: live answers on the site (needs the Experiential Labs plan change, decision 10) and a rerun of the real eval, Hindi and regional languages, find an advocate |
 | **V3** | Germany, in parallel | The same four areas under German law, same product, separate source library and legal pages |
 
 One rule runs through all of it: **nothing ships as "done" without eval
@@ -28,12 +28,14 @@ spec, with its decisions and user stories, is in
 1. **Country dimension.** Add `country` (`IN` now, `DE` in V3) to sources,
    the domain taxonomy, prompts and legal pages. Today India is implied
    everywhere; making it explicit now means Germany is configuration and
-   content later, not a rewrite.
+   content later, not a rewrite. Added: `country` on sources, with the
+   source folders moved to `sources/in/`.
 2. **Passages, not whole files.** Judgments and long state Acts are too long
    to send whole. Every source splits at every paragraph into passages with
    stable ids (`<source-id>#p12`), each carrying its lead-in, so citations can
    pinpoint "para 12" and the answer model gets the top 12 passages. Lawyers
-   still verify whole sources.
+   still verify whole sources. Added: `src/lib/retrieval/passages.ts`, tested
+   in `tests/passages.test.ts`.
 3. **PDF ingestion.** Many state Acts on India Code exist only as PDFs (for
    example the Karnataka Rent Act). Add a PDF-to-text step to the scraper,
    with a quality check that flags pages that need OCR or a human. Added:
@@ -286,4 +288,4 @@ sources, prompts and legal pages.
 | 7 | Two-person sign-off everywhere, or optional | Milestone 4 | Required for judgments and corrections; optional for scraped statutes |
 | 8 | Email provider for lawyer invites | Milestone 4 | Resend |
 | 9 | Germany: `/de` or its own domain; who is the German reviewing lawyer | V3 spike | Own domain, EU region |
-| 10 | Experiential Labs API key for DeepSeek (still blocks live answers and the real eval) | Any time | As soon as possible: every V1 eval gate assumes live mode |
+| 10 | Experiential Labs account on a zero-retention plan, with the privacy notice naming it (blocks live answers on the site; the real eval ran on 15 Dec) | Any time | As soon as possible: every V1 eval gate assumes live mode |
