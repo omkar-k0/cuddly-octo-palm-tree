@@ -19,8 +19,9 @@
 
 ### Before "done"
 
-1. **Live eval run.** Needs `ANTHROPIC_API_KEY`. The README shows a mock
-   baseline, clearly labelled, until then.
+1. **Live eval run.** Done on 15 Dec with DeepSeek through Experiential Labs
+   (`openai-compatible`); the README table is that run. A rerun needs the
+   key for the chosen provider.
 2. **Eval labels need a lawyer's review.** A model wrote both the system and
    its test questions, which flatters the scores. Can the reviewing lawyer
    check `expected_escalate` and `expected_citations`?
@@ -76,9 +77,9 @@
 14. **Placeholders.** Legal entity, address, Grievance Officer, hosting
     provider, log retention period and governing-law city are bracketed in
     `/privacy` and `/terms`.
-15. **Anthropic data terms.** The privacy notice needs your account's
-    retention and training terms (for example zero data retention) and
-    processing locations.
+15. **Live-answer provider's data terms.** The privacy notice must name the
+    provider and needs its retention and training terms (the README requires
+    zero data retention) and processing locations.
 16. **Name redaction is heuristic.** Bare names without a cue still get
     through. Acceptable for V0?
 17. **City field.** Users may now enter a city or village. That is low-risk
