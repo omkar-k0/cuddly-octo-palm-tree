@@ -11,7 +11,7 @@ About 15 minutes. You need a Vercel account with access to the GitHub repo
 3. Framework preset: **Next.js** (detected). Root directory: `./`. Leave the
    build and output settings as they are.
 4. Do not deploy yet if you want the dashboard on the first deploy: add the
-   environment variables in step 3 first. (Deploying now is fine too; the
+   environment variables in step 4 first. (Deploying now is fine too; the
    public site works without any variables.)
 
 After this, every push to `main` deploys to production and every pull
@@ -30,7 +30,23 @@ request gets a preview URL.
 accounts, sessions, the audit log, lawyer applications and verification
 decisions. The tables are created automatically on first use.
 
-## 3. Environment variables
+## 3. Add Upstash Redis for rate limits
+
+1. In the project: **Storage → Create Database → Upstash (Redis)**, from the
+   Marketplace. Free tier is enough. Pick the region closest to Mumbai.
+2. Connect it to **Production** and **Preview**. Vercel adds
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN`; the app reads those or
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+
+`/api/answer` allows 10 requests per IP in 10 minutes and the admin login 20
+attempts per IP in 15 minutes (`RULES` in `src/lib/rate-limit/index.ts`).
+Over the limit, people get a friendly message and a `Retry-After` header.
+Redis only stores a hash of the IP, and each counter expires with its
+window. Without Upstash, or if it does not answer within 1.5 seconds, the app
+counts in memory on each instance instead: still a brake, but not shared
+between instances.
+
+## 4. Environment variables
 
 Project → **Settings → Environment Variables**. Add for Production (and
 Preview if you want previews to have the dashboard):
@@ -39,7 +55,8 @@ Preview if you want previews to have the dashboard):
 |---|---|---|
 | `ADMIN_USERS` | `you@firm.in:scrypt$…` | Only for the first owner. One `email:hash` per owner, comma-separated. Make each hash with `npm run -s admin:hash` and type that person's password (12+ characters). |
 | `DATABASE_URL` | set by Neon in step 2 | Required. |
-| `LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_COMPATIBLE_API_KEY` | leave unset | Until a key is set, answers are mock and labelled "Mock answer". Keep the live site on mock until the gateway account is on the Pro plan with zero data retention and the privacy notice names the provider (section 5). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | set by Upstash in step 3 | Needed before a live key is set; without them rate limits are per instance only. |
+| `LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_COMPATIBLE_API_KEY` | leave unset | Until a key is set, answers are mock and labelled "Mock answer". Keep the live site on mock until the gateway account is on the Pro plan with zero data retention and the privacy notice names the provider (section 6). |
 
 `ADMIN_SESSION_SECRET` is no longer needed. If it is set in Vercel, delete it.
 
@@ -81,7 +98,7 @@ Lawyers who apply at `/lawyers/join` appear in `/team/applications`.
 **After this deploy, everyone must sign in again.** The old session cookies
 stop working.
 
-## 4. Deploy and check
+## 5. Deploy and check
 
 1. **Deployments → Redeploy** (or push to `main`) so the variables apply.
 2. Open the production URL:
@@ -94,7 +111,7 @@ stop working.
    - Ask a question that cites that source: its citation now shows
      "Verified" (allow up to a minute).
 
-## 5. When a provider key arrives
+## 6. When a provider key arrives
 
 Run the live eval locally first and commit the README table. For the
 Experiential Labs gateway (standard DeepSeek, free plan is enough for the eval):

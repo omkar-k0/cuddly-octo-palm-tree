@@ -49,8 +49,9 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Technical data.</strong> Our hosting provider processes your IP address, browser type and the
-          time of each request in order to serve the site and protect it from abuse. We do not link this to your
-          question.
+          time of each request in order to serve the site and protect it from abuse. To limit how often one
+          connection can send questions or sign-in attempts, we also keep a scrambled (hashed) form of your IP
+          address and a request count for at most 15 minutes. We do not link any of this to your question.
         </li>
         <li>
           <strong>Your acknowledgement.</strong> When you click &ldquo;I understand&rdquo; on the disclaimer, your
@@ -99,6 +100,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Anthropic, PBC (AI processing), as our Data Processor.</li>
         <li>[Hosting provider, e.g. Vercel Inc.] (hosting and delivery), as our Data Processor.</li>
+        <li>Upstash, Inc. (short-lived request counters that limit abuse), as our Data Processor.</li>
       </ul>
       <p>
         These providers may process data outside India. The DPDP Act permits transfers outside India except to
